@@ -1,0 +1,37 @@
+// The plugin registry — the SINGLE place that maps a WalletType to its plugin.
+//
+// The core pipeline (cracker / decryptor / verifier) depends only on this
+// `getPlugin` lookup. To add a new wallet type you register a plugin here and
+// implement the shared `WalletPlugin` contract — the pipeline itself never
+// changes. Unregistered types throw a clear, actionable error.
+
+import type { WalletPlugin, WalletType } from "../types/wallet.js";
+import { KeplrPlugin } from "../plugins/keplr/plugin.js";
+
+/**
+ * Type → plugin instances. Extend this map (never the pipeline) to support more
+ * wallet formats. Each entry is a fresh instance of a `WalletPlugin`.
+ */
+const registry = new Map<WalletType, WalletPlugin>();
+
+// Only Keplr is implemented so far. Metamask / Electrum / Bitcoin Core /
+// BIP-38 are detected by the identifier but have no plugin yet.
+registry.set("keplr", new KeplrPlugin());
+
+/**
+ * Resolve the {@link WalletPlugin} for a wallet type.
+ *
+ * @throws a clear Error when the type has no registered plugin (so a caller
+ *        that received a detection result for an unimplemented format fails
+ *        loudly rather than silently proceeding).
+ */
+export function getPlugin(type: WalletType): WalletPlugin {
+  const plugin = registry.get(type);
+  if (!plugin) {
+    throw new Error(
+      `No plugin registered for wallet type "${type}". ` +
+        `Register it in src/identify/registry.ts (the pipeline must not change).`
+    );
+  }
+  return plugin;
+}
