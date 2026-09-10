@@ -1,0 +1,14 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+# Sensitive: never commit real client material. Only synthetic fixtures.
+sessions/
+*.session/
+secrets/
+# Progress ledger (SDD scratch) — git-ignored per subagent-driven-development skill
+.superpowers/
+# Any accidentally-captured real key material
+*.mnemonic
+decrypted_wallet.json
+decrypted_wallet.txt

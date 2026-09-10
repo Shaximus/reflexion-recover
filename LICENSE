@@ -1,0 +1,24 @@
+Copyright (c) 2026 Reflexion Software (Numbered Company, Alberta, Canada)
+
+UNLICENSED. PROPRIETARY. DO NOT DISTRIBUTE.
+
+This software is proprietary to Reflexion Software and contains proprietary
+cryptographic recovery methodology developed for legitimate client-funded
+wallet-recovery services. It is not a wallet-stealing or unauthorized-access
+tool.
+
+Permitted use:
+  - Recovering access to wallets the OWNER controls but has lost the password to.
+  - Offline operation only. No network calls during cracking/decryption.
+  - Verified by secondary independent BIP-44/BIP-32 address derivation before any
+    result is reported as successful.
+
+Prohibited use:
+  - Any attempt to access a wallet the operator does not own or is not authorized
+    to recover.
+  - Network transmission of client key material.
+  - Modification of the secondary-verification gate to allow unverified results.
+
+No warranty is expressed or implied. Use of this tool is at the operator's risk.
+The tool performs no action that would not already be possible for a wallet owner
+with the correct password.

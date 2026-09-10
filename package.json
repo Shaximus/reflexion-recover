@@ -1,0 +1,46 @@
+{
+  "name": "reflexion-recover",
+  "version": "1.0.0",
+  "description": "Modular offline toolkit for recovering access to cryptocurrency wallets whose owner has forgotten their password. Purpose-built for crypto wallet formats — not a generic password cracker.",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "recover": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsx src/index.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "benchmark": "tsx scripts/benchmark.ts",
+    "gen-fixture": "tsx scripts/generate-test-vault.ts"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "commander": "^12.0.0",
+    "inquirer": "^9.2.19",
+    "classic-level": "^1.4.0",
+    "better-sqlite3": "^11.0.0",
+    "bs58check": "^4.0.0",
+    "bs58": "^6.0.0",
+    "@cosmjs/crypto": "^0.32.3",
+    "@cosmjs/amino": "^0.32.3",
+    "bitcoinjs-lib": "^6.1.5",
+    "ethers": "^6.13.0",
+    "bip39": "^3.1.0",
+    "md-to-pdf": "^5.2.5",
+    "chalk": "^5.3.0",
+    "ora": "^8.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "vitest": "^2.0.0",
+    "tsup": "^8.0.0",
+    "tsx": "^4.19.0",
+    "@types/better-sqlite3": "^7.6.11",
+    "@types/node": "^22.0.0"
+  }
+}
