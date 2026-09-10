@@ -1,0 +1,29 @@
+{
+  "sessionId": "test-candidates",
+  "createdAt": "2026-09-10T00:00:00Z",
+  "clientAlias": "tester",
+  "tokens": {
+    "names": ["Goku", "Vegeta"],
+    "numbers": [],
+    "words": [],
+    "phrases": [],
+    "known_passwords": []
+  },
+  "mutations": {
+    "leet_speak": true,
+    "leet_map": {},
+    "capitalization": "unknown",
+    "delimiters": ["_"],
+    "appended_numbers": ["26"],
+    "prepended_numbers": []
+  },
+  "constraints": {
+    "min_length": null,
+    "max_length": null,
+    "estimated_creation_date": null,
+    "known_failed_attempts": [],
+    "partial_recall": null
+  },
+  "direct_guesses": [],
+  "estimated_candidates": 0
+}
