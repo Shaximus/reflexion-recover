@@ -1,0 +1,6 @@
+{
+  "test_password": "Keplr_T3st_2024",
+  "test_mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+  "expected_cosmos_address": "cosmos19rl4cm2hmr8afy4kldpxz3fka4jguq0auqdal4",
+  "note": "Synthetic vault encrypted with the reverse of the Keplr KDF/AES-CTR chain; the candidate engine (and KeplrPlugin) can decrypt it offline."
+}

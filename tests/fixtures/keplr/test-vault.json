@@ -1,0 +1,24 @@
+{
+  "userPasswordSalt": "73f26dc37fbd83cfa9b86a6a0341d377",
+  "userPasswordMac": "77123afc11bd76edfedcfea9b82e205bf8750e44eeef1919cab5ac279f637aa4",
+  "passwordCipher": "6531163c8c5a940f5fff9de726e76c8eec0adf42481ee6d35dad0de38a27dc86",
+  "aesCounterSalt": "987a1b1e86dfc9f41b97f59184649d6f",
+  "aesCounterCipher": "f610a47aec461b1de18241b248c0f01a",
+  "vaultMap": {
+    "keyRing": [
+      {
+        "id": "test-keyring-0001",
+        "insensitive": {
+          "bip44Path": {
+            "account": 0,
+            "addressIndex": 0,
+            "change": 0
+          },
+          "keyRingName": "Test Account",
+          "pubKey-m/44'/118'/0'/0/0": "024f4e2ad99c34d60b9ba6283c9431a8418af8673212961f97a77b6377fcd05b62"
+        },
+        "sensitive": "__uint8array__aaafebbb7a7fe78a74fc78959800b9f3a15ef2ecc138ad31b3134ca40720b953af93e2dc4fcf49df7719ff5ebc44d0989d33b394b6a8ef394123e92fb99408b5a9d6d6c954766d4ae9684cbb142f7e5565f2a6ff838e20f421b996f85c2f83f7b2e0f6665bb9c42b7d1423274fd5efdcf84c382ee1d8da26bc877c95a3b2aacb1e8f"
+      }
+    ]
+  }
+}
