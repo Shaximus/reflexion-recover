@@ -2,7 +2,8 @@ import { defineConfig } from "tsup";
 
 export default defineConfig({
   entry: ["src/index.ts"],
-  format: ["cjs"],
+  // ESM: chalk@5, inquirer@9, ora@8 are ESM-only and break under CJS.
+  format: ["esm"],
   target: "node20",
   dts: true,
   clean: true,
