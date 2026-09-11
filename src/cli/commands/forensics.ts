@@ -1,20 +1,23 @@
-// `recover forensics <image>` — STUB (guide Phase 3).
+// `recover forensics <image> --output <dir>` — carve wallet fragments from a raw
+// disk image / file.
 //
-// The command EXISTS and is REGISTERED so the operator entry point is complete
-// (`recover forensics`), but forensic carving of a raw disk image is not yet
-// implemented. This module only prints that clearly and is a no-op otherwise.
+// OFFLINE ONLY: the carving pipeline is pure local file I/O + byte scanning + the
+// shared `detectWallet`. No network access.
 //
-// OFFLINE ONLY.
+// The command reads a raw image (never a live block device — imaging a device is
+// the operator's job via `recover` / dd elsewhere) and writes candidate wallet
+// fragments to the output directory, each annotated with the detected type.
 
 import { Command } from "commander";
-import { yellow } from "../colors.js";
+import { green, yellow, gray, red } from "../colors.js";
 
+import { carveWalletsFromImage } from "../../forensics/index.js";
 import { buildContextFromCommand } from "../context.js";
-
 import type { CliContext } from "../context.js";
 
 export interface ForensicsInput {
   image: string;
+  outputDir: string;
   ctx: CliContext;
 }
 
@@ -23,28 +26,84 @@ export interface ForensicsResult {
   implemented: boolean;
   message: string;
   reportLines: string[];
+  candidateCount: number;
+  outputDir: string;
 }
 
-/** Run the forensics command — currently a stub that reports Phase 3. */
+/** Run the forensics command: carve wallet fragments from a raw image. */
 export async function runForensics(input: ForensicsInput): Promise<ForensicsResult> {
-  const { image, ctx } = input;
-  const message = "forensic carving not yet implemented (Phase 3)";
+  const { image, outputDir, ctx } = input;
+  const { logger } = ctx;
   const lines: string[] = [];
-  const line = `${image}: ${message}`;
-  lines.push(line);
-  ctx.logger.report(yellow(line));
-  return { ok: true, implemented: false, message, reportLines: lines };
+
+  const emit = (line: string): void => {
+    lines.push(line);
+    logger.report(line);
+  };
+
+  emit(gray(`[forensics] carving "${image}" -> "${outputDir}" (read-only; source untouched)`));
+
+  let result;
+  try {
+    result = await carveWalletsFromImage(image, outputDir);
+  } catch (err) {
+    const message = `forensics: failed to carve "${image}": ${(err as Error).message}`;
+    logger.error(message);
+    emit(red(message));
+    return {
+      ok: false,
+      implemented: true,
+      message,
+      reportLines: lines,
+      candidateCount: 0,
+      outputDir,
+    };
+  }
+
+  const { candidates, scannedBytes } = result;
+  emit(
+    gray(
+      `  scanned ${scannedBytes.toLocaleString()} bytes; ` +
+        `${candidates.length} candidate(s)`
+    )
+  );
+
+  for (const c of candidates) {
+    emit(
+      green(
+        `  + ${c.type}  (confidence ${c.confidence.toFixed(2)})  ` +
+          `offset ${c.fragmentStart}  ${c.filename}`
+      )
+    );
+  }
+
+  const summary =
+    candidates.length > 0
+      ? `Found ${candidates.length} candidate wallet fragment(s).`
+      : "No wallet fragments detected in the image.";
+  emit(candidates.length > 0 ? green(summary) : yellow(summary));
+
+  return {
+    ok: true,
+    implemented: true,
+    message: summary,
+    reportLines: lines,
+    candidateCount: candidates.length,
+    outputDir,
+  };
 }
 
-/** Register `recover forensics <image>` (stub — Phase 3). */
+/** Register `recover forensics <image> --output <dir>`. */
 export function registerForensics(program: Command): void {
   program
     .command("forensics")
-    .description("Forensic carving of a disk image (not yet implemented — Phase 3)")
-    .argument("<image>", "path to a disk image / raw device")
-    .action((image: string, _opts: unknown, command: Command) => {
+    .description("Carve wallet fragments from a raw disk image / file (offline, read-only)")
+    .argument("<image>", "path to the raw disk image / file to carve")
+    .option("--output <dir>", "directory to write carved candidate fragments (default: <image>.carve)")
+    .action((image: string, opts: { output?: string }, command: Command) => {
       const ctx = buildContextFromCommand(command);
-      void runForensics({ image, ctx }).catch((err: Error) => {
+      const outputDir = opts.output ?? `${image}.carve`;
+      void runForensics({ image, outputDir, ctx }).catch((err: Error) => {
         ctx.logger.error(`forensics: ${err.message}`);
         process.exitCode = 1;
       });
