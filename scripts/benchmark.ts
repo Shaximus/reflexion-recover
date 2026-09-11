@@ -6,7 +6,7 @@ import { performance } from "node:perf_hooks";
 import { cpus } from "node:os";
 import { readFileSync } from "node:fs";
 import { KeplrPlugin } from "../src/plugins/keplr/plugin.js";
-import type { WalletInput, WalletParams } from "../src/types/wallet.js";
+import type { WalletInput } from "../src/types/wallet.js";
 
 function benchKeplrSingle(): number {
   const vault = JSON.parse(readFileSync(new URL("../tests/fixtures/keplr/test-vault.json", import.meta.url), "utf8"));

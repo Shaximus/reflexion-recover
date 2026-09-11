@@ -7,6 +7,7 @@
 
 import type { WalletPlugin, WalletType } from "../types/wallet.js";
 import { KeplrPlugin } from "../plugins/keplr/plugin.js";
+import { BitcoinCorePlugin } from "../plugins/bitcoin-core/plugin.js";
 
 /**
  * Type → plugin instances. Extend this map (never the pipeline) to support more
@@ -14,9 +15,10 @@ import { KeplrPlugin } from "../plugins/keplr/plugin.js";
  */
 const registry = new Map<WalletType, WalletPlugin>();
 
-// Only Keplr is implemented so far. Metamask / Electrum / Bitcoin Core /
-// BIP-38 are detected by the identifier but have no plugin yet.
+// Keplr and Bitcoin Core are implemented. Metamask / Electrum / BIP-38 are
+// detected by the identifier but have no plugin yet.
 registry.set("keplr", new KeplrPlugin());
+registry.set("bitcoin-core", new BitcoinCorePlugin());
 
 /**
  * Resolve the {@link WalletPlugin} for a wallet type.

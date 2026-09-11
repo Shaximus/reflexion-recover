@@ -1,0 +1,13 @@
+{
+  "strEncryptSetting": "AES_256",
+  "nDeriveIterations": 25000,
+  "strEncryptionSalt": "d70d418ee6f82eb90298535921268de4",
+  "strEncryptionKey": "6b58600f6054300718b2a4d84f5c5f8c1f1230b6709422b5b5be2d9938285dfdeeb36dc7d0be78341922b8d4e51704f6",
+  "strMasterkeySalt": "f2e20243c6a80d254607743b5d0f0ad5",
+  "strMasterkeyChecksum": "ef1722ad98e6c22652f01a5383c9a7e641bb0ff6631db90272fb47c8f87f2c51",
+  "ckey": {
+    "strEncryptSetting": "AES_256",
+    "strEncryptionKey": "b41af4f7453501b939df9936e660af2410b29a7475f1b6f2c98f3c05ba2dbd1fb349a93567b47526c5f5ef49ae543fc6",
+    "strEncryptionIV": "00000000000000000000000000000000"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "test_password": "BitcoinCore_Wallet_2020",
+  "test_master_key": "08549868efc38e8139741997ece14b7142933402d515568cc4ca72b2f5e334db",
+  "test_private_key": "cc22260dd54202cfa39ddb344b2ff3c0a391a2a14b47d767b798c523ed6aad7d",
+  "expected_legacy_address": "1H4S2x2E8ry79D3aYQPHUFj4t9ij51MtQN",
+  "expected_segwit_address": "bc1qkq5zsn95scwpq06znvl89utqqhgezkqkdl66sg",
+  "kdf_vector": {
+    "password": "BitcoinCore_Wallet_2020",
+    "salt": "d70d418ee6f82eb90298535921268de4",
+    "iterations": 25000,
+    "derived": "4d7d0ca5ddb9dda07b1c44a938a6d504051d3dd448a7fc1fd8196a07c2a3c0c7"
+  },
+  "note": "Synthetic Bitcoin Core wallet.dat mkey record encrypted with the same PBKDF2-HMAC-SHA512 + AES-256-CBC scheme the plugin implements, so verify/decrypt round-trips offline. BerkeleyDB/SQLite paths are best-effort; the JSON mkey is the tested surface."
+}
