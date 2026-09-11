@@ -1,0 +1,18 @@
+{
+  "id": "mm-synthetic-fast",
+  "version": 3,
+  "crypto": {
+    "cipherText": "310096ea22fce4085f6e950f3ae38af74956b43ece07b94ed2678daff1604c0f42cb1f9277068dff00e586a079a7fe877df4142ef66b3c1ee84caa6db2c7e0baa6340125c279874f484c950fc379b66f915a4ff023688b59970d831154a9e4f25ddc874c5e9d514a609b6e9ab223f89dab0de95b51ed50849d8be61eb882a77216b35ef83514a0b2655118e91404ce862ee84e1db9b3ac2b4808",
+    "cipher": "aes-256-gcm",
+    "iv": "18fdcfdd0ef931cc553dc2c9",
+    "kdf": "pbkdf2",
+    "kdfparams": {
+      "prf": "hmac-sha256",
+      "dklen": 32,
+      "salt": "0c55ab05f5c71faabbc37de52b8153f7",
+      "c": 4000
+    },
+    "mac": "1df834464b6c32ff6ccdc92c8f4efe81",
+    "version": 3
+  }
+}

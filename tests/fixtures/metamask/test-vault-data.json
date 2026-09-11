@@ -1,0 +1,14 @@
+{
+  "id": "mm-synthetic-data",
+  "version": 3,
+  "data": {
+    "data": "8f226e251a176bdcfefe497248e970ae67111b086a122418d0dbbd5ac8f3b586ea1c05379801b27b543be2e1fbce82052a823e05dea431bc220ea646afbb23b16c6d920cf433f57229052148e273c9ad2244226b45a65b409e26960e1fcf9b32c46d918dca0107127c41753377fea57fd7b808d246cce28eb62296068ec217bf2eea7391847f94577b601c967b9350a4fe06829785effda46fd5",
+    "iv": "af4ed0033f1b96d4f9aa417a",
+    "salt": "80819b2fedd9db8fd78d8b5ca266e144",
+    "cipherlib": "crypto",
+    "ciphername": "aes-256-gcm",
+    "mac": "01bbc0223d9f7e7815a062d5f76b64ef",
+    "iterations": 4000,
+    "version": 3
+  }
+}

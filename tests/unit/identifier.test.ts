@@ -9,7 +9,8 @@
 //   - a "6P" base58check string   -> bip38
 //   - a random buffer             -> unknown  (confidence < 0.5)
 //   - getPlugin("keplr") gives a working verify()
-//   - getPlugin("metamask") throws (no plugin registered yet)
+//   - getPlugin("metamask") now gives a working plugin
+//   - getPlugin("bip38") throws (no plugin registered yet)
 
 import { describe, it, expect } from "vitest";
 import { fileURLToPath } from "node:url";
@@ -134,7 +135,14 @@ describe("getPlugin (the single type -> plugin mapping)", () => {
     expect(out).toEqual({ found: false });
   });
 
-  it("throws for an unregistered type (metamask has no plugin yet)", () => {
-    expect(() => getPlugin("metamask")).toThrow();
+  it("resolves the metamask plugin from the registry", () => {
+    const plugin = getPlugin("metamask");
+    expect(plugin.type).toBe("metamask");
+    expect(typeof plugin.verify).toBe("function");
+    expect(typeof plugin.decrypt).toBe("function");
+  });
+
+  it("throws for an unregistered type (bip38 has no plugin yet)", () => {
+    expect(() => getPlugin("bip38")).toThrow();
   });
 });

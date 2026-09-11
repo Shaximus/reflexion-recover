@@ -216,6 +216,18 @@ function signalFromJson(text: string | null): Signal | null {
   if (keyringController) {
     return { type: "metamask", confidence: 0.96, version, extractedParams: json };
   }
+  // A top-level obsidian `crypto` block (MetaMask modern vault) is strongly
+  // MetaMask-specific: it carries a `cipherText` + a `kdf` / `kdfparams`.
+  // (Electrum's `crypto` blob uses `c` and has no `kdf`/`cipherText`, so this
+  //  does not misfire on it.)
+  const crypto = isPlainObject(json.crypto) ? json.crypto : null;
+  const looksMetamaskCrypto =
+    crypto !== null &&
+    hasKey(crypto, "cipherText") &&
+    (hasKey(crypto, "kdf") || hasKey(crypto, "kdfparams"));
+  if (looksMetamaskCrypto) {
+    return { type: "metamask", confidence: 0.95, version, extractedParams: json };
+  }
   const vault = isPlainObject(json.vault) ? json.vault : null;
   const looksMetamaskVault =
     vault !== null &&

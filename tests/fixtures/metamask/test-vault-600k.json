@@ -1,0 +1,18 @@
+{
+  "id": "mm-synthetic-real",
+  "version": 3,
+  "crypto": {
+    "cipherText": "13cfd17a3a919e530812c56435539a1d4b4c235cfbb0269d1f410dcbc3c7871af19ddd9b2b3d4d9e80ba8aebf5a5c702b5f22591ae856dc2dea83c524a28257bce72a9cefa5571827c4b127d35cf370adfe67dba256615fdd96eb7687d8f1569a5a3531baeca165c4d9b8e0ad673403e9c11e7ca42a9642c33722ffc7a72afc0c78a1768079dabb346031efb968b8e50893932f381010385b398",
+    "cipher": "aes-256-gcm",
+    "iv": "1dce83840656bcc7851918ea",
+    "kdf": "pbkdf2",
+    "kdfparams": {
+      "prf": "hmac-sha256",
+      "dklen": 32,
+      "salt": "05b04c33bb02cee874de7428f70189d8",
+      "c": 600000
+    },
+    "mac": "d1403076b302e22d99e946b601bb6cbb",
+    "version": 3
+  }
+}
