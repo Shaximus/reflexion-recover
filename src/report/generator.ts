@@ -13,11 +13,16 @@
 //
 // OFFLINE ONLY: no network calls (guide §8.3).
 
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { join, basename } from "node:path";
+import { existsSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { join, basename, dirname } from "node:path";
+import { tmpdir } from "node:os";
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
 
 import type { RecoveryReport } from "../types/report.js";
 import { encryptCredentials } from "./secure.js";
+
+const require = createRequire(import.meta.url);
 
 // ---------------------------------------------------------------------------
 // Inputs / secret material
@@ -389,20 +394,96 @@ export function writeReport(report: RecoveryReport, sessionDir: string): void {
  * Render the report to a PDF via md-to-pdf (best-effort, optional). Returns
  * the output path on success, or null if md-to-pdf is unavailable. Never throws
  * for a missing dependency — the markdown + .enc are the primary deliverables.
+ *
+ * The markdown is the source of truth: `writeReport` always emits it, and the
+ * `.enc` (encrypted credentials) is always written alongside it. PDF is a
+ * convenience layer on top of the markdown; if md-to-pdf cannot produce a PDF
+ * (no renderer/Chromium, missing dep, ...) this returns null and the caller
+ * keeps the markdown + encrypted blob as the deliverable. OFFLINE ONLY: the
+ * renderer is a local headless browser — no network is touched.
+ *
+ * md-to-pdf is invoked as a CHILD PROCESS (not imported in-process) because its
+ * headless browser + static file server can leak open handles, which would keep
+ * the CLI process hanging even after this call resolves. Isolating it in a
+ * child process — with a hard timeout + kill — guarantees the CLI can never
+ * block, and the child's leaked handles die with it.
  */
 export async function renderPdf(report: RecoveryReport, outPath: string): Promise<string | null> {
+  const markdown = renderMarkdown(report);
+
+  // Resolve the md-to-pdf CLI entrypoint; degrade if it is not installed.
+  let cliPath: string;
   try {
-    const mod = await import("md-to-pdf");
-    const defaultFn = (
-      mod as unknown as { default?: (src: string, dest: string) => Promise<unknown> }
-    ).default;
-    const markdown = renderMarkdown(report);
-    if (typeof defaultFn === "function") {
-      await defaultFn(markdown, outPath);
-      return outPath;
-    }
-    return null;
+    cliPath = require.resolve("md-to-pdf/dist/cli.js");
   } catch {
     return null;
+  }
+
+  const outDir = dirname(outPath);
+  const outName = basename(outPath);
+  const tempMdName = outName.endsWith(".pdf") || outName.endsWith(".PDF")
+    ? outName.replace(/\.pdf$/i, ".md")
+    : `${outName}.md`;
+
+  // md-to-pdf derives the output filename from the input markdown filename
+  // (swapping the extension to .pdf), so we feed it a temp .md and then move the
+  // produced .pdf to the requested outPath.
+  let tmpDir: string | null = null;
+  try {
+    tmpDir = mkdtempSync(join(tmpdir(), "recover-pdf-"));
+    writeFileSync(join(tmpDir, tempMdName), markdown, "utf8");
+  } catch {
+    return null;
+  }
+
+  const producedPdf = join(tmpDir, outName);
+
+  try {
+    const ok = await new Promise<boolean>((resolve) => {
+      const child = spawn(process.execPath, [cliPath, join(tmpDir, tempMdName)], {
+        stdio: "ignore",
+      });
+      let timer: NodeJS.Timeout | undefined;
+      const cleanup = (): void => {
+        if (timer) clearTimeout(timer);
+      };
+      // Hard timeout so a hanging renderer can never block the CLI.
+      timer = setTimeout(() => {
+        try {
+          child.kill("SIGKILL");
+        } catch {
+          // ignore
+        }
+        resolve(false);
+      }, 45_000);
+
+      child.on("error", () => {
+        cleanup();
+        resolve(false);
+      });
+      child.on("exit", (code) => {
+        cleanup();
+        resolve(code === 0);
+      });
+    });
+
+    if (!ok) return null;
+    if (!existsSync(producedPdf)) return null;
+
+    const pdfBuffer = readFileSync(producedPdf);
+    mkdirSync(outDir, { recursive: true });
+    writeFileSync(outPath, pdfBuffer);
+    return outPath;
+  } catch {
+    return null;
+  } finally {
+    // Clean up the temp markdown regardless of outcome.
+    if (tmpDir) {
+      try {
+        rmSync(tmpDir, { recursive: true, force: true });
+      } catch {
+        // best-effort cleanup
+      }
+    }
   }
 }

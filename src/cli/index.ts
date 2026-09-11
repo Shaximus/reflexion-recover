@@ -13,8 +13,9 @@
 //   recover crack <wallet-file> <profile-file>
 //   recover decrypt <wallet-file> --password <pw>
 //   recover intake --output <profile.json>
-//   recover forensics <image>       (stub — Phase 3)
-//   recover report <session-dir>    (stub — Phase 2)
+//   recover forensics <image>       (carve wallet fragments)
+//   recover report <session-dir>   (client deliverable; md + .enc, pdf optional)
+//   recover wipe <session-dir>     (shred the session dir; --dry-run to preview)
 
 import { Command } from "commander";
 
@@ -24,6 +25,7 @@ import { registerDecrypt } from "./commands/decrypt.js";
 import { registerIntake } from "./commands/intake.js";
 import { registerForensics } from "./commands/forensics.js";
 import { registerReport } from "./commands/report.js";
+import { registerWipe } from "./commands/wipe.js";
 
 /** Build the fully-wired commander program (used by the entry point and tests). */
 export function buildProgram(): Command {
@@ -43,6 +45,7 @@ export function buildProgram(): Command {
   registerIntake(program);
   registerForensics(program);
   registerReport(program);
+  registerWipe(program);
 
   return program;
 }

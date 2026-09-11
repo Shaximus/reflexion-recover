@@ -228,10 +228,24 @@ export async function crack(
     cfg.resumeFrom ?? defaultCheckpointPath(cfg.walletFile);
 
   // 3. Resume offset: skip already-verified candidates.
+  //
+  // A resume is only SOUND if the candidate sequence is identical to the one
+  // that produced the checkpoint. That sequence is determined by the profile and
+  // the wallet file, so the checkpoint carries integrity guards for both. If
+  // either differs from this run, the offset points at the wrong place in the
+  // generator and must NOT be trusted — otherwise we could skip over (or land
+  // past) the real password. We fall back to a fresh run (offset 0).
   let alreadyTested = 0;
   if (cfg.resumeFrom !== null) {
     const cp = readCheckpoint(cfg.resumeFrom);
-    if (cp !== null) alreadyTested = cp.candidatesTested;
+    if (
+      cp !== null &&
+      cp.profileFile === cfg.profileFile &&
+      cp.walletFile === cfg.walletFile
+    ) {
+      alreadyTested = cp.candidatesTested;
+    }
+    // else: profile/wallet mismatch (or corrupt checkpoint) — start fresh.
   }
 
   // 4. Generator + resume-skip.

@@ -95,7 +95,16 @@ npm run benchmark
 
 - No network calls during cracking/decryption (guide §8.3).
 - Sensitive buffers zeroed after use (§8.2).
-- `recover wipe <session-dir>` overwrites before unlink (§8.1, Phase 4).
+- `recover wipe <session-dir>` overwrites every file (3 random passes, fsynced)
+  **before** unlinking it, then removes the empty directory tree (§8.1) — a
+  shred-equivalent, never a plain `rm`. It refuses any target that resolves
+  outside the session root (path-traversal guard) and never follows symlinks.
+  `--dry-run` previews the wipe without touching anything.
+- The report is delivered as **Markdown + an AES-256-GCM `.enc` blob**
+  (credentials sealed behind a client-chosen protection password). PDF is an
+  optional convenience layer: `recover report --format pdf` renders via md-to-pdf
+  and **degrades gracefully** to the Markdown + `.enc` deliverable if the
+  renderer is unavailable — it never fails the run and never leaks the secret.
 - Client data never leaves the machine; the found password/mnemonic are terminal-only.
 
 ---
