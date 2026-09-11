@@ -1,0 +1,17 @@
+{
+  "test_password": "Electrum_T3st_2025",
+  "test_mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+  "test_seed": "5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+  "test_xprv": "xprv9s21ZrQH143K3GJpoapnV8SFfukcVBSfeCficPSGfubmSFDxo1kuHnLisriDvSnRRuL2Qrg5ggqHKNVpxR86QEC8w35uxmGoggxtQTPvfUu",
+  "expected_legacy_address": "1LqBGSKuX5yYUonjxT5qGfpUsXKYYWeabA",
+  "expected_segwit_address": "bc1qmxrw6qdh5g3ztfcwm0et5l8mvws4eva24kmp8m",
+  "kdf_vector": {
+    "password": "Electrum_T3st_2025",
+    "salt": "7d46dce1bb6e55d079f2a562f0415984",
+    "iterations": 1024,
+    "derived": "11cb9cdd8b7c936605217c8e5ef73c371ceae24309b20c0ba749e11c50619b0efb3423293239213f060ed593b9cd5436b9e0817c89b3249dc3ff2689bf665662",
+    "aes_key": "11cb9cdd8b7c936605217c8e5ef73c371ceae24309b20c0ba749e11c50619b0e",
+    "mac": "395273f32292a9fb7f2065156034ad194a2a2a31f7b3ac4c24b2fc351fb9ec9d"
+  },
+  "note": "Synthetic modern Electrum wallet (crypto blob, pbkdf2_pbhmac_sha512, 1024 iterations) encrypted with the SAME scheme the plugin implements, so verify/decrypt round-trips offline. Older Electrum schemes (encseed / xprv_encrypted) are detected but deferred to the hashcat -m 16600 fast-path."
+}
