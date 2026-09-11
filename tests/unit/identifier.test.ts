@@ -10,7 +10,8 @@
 //   - a random buffer             -> unknown  (confidence < 0.5)
 //   - getPlugin("keplr") gives a working verify()
 //   - getPlugin("metamask") now gives a working plugin
-//   - getPlugin("bip38") throws (no plugin registered yet)
+//   - getPlugin("bip38") now gives a working plugin
+//   - getPlugin("unknown") throws (no plugin registered for "unknown")
 
 import { describe, it, expect } from "vitest";
 import { fileURLToPath } from "node:url";
@@ -142,7 +143,14 @@ describe("getPlugin (the single type -> plugin mapping)", () => {
     expect(typeof plugin.decrypt).toBe("function");
   });
 
-  it("throws for an unregistered type (bip38 has no plugin yet)", () => {
-    expect(() => getPlugin("bip38")).toThrow();
+  it("resolves the bip38 plugin from the registry", () => {
+    const plugin = getPlugin("bip38");
+    expect(plugin.type).toBe("bip38");
+    expect(typeof plugin.verify).toBe("function");
+    expect(typeof plugin.decrypt).toBe("function");
+  });
+
+  it("throws for an unregistered type (unknown)", () => {
+    expect(() => getPlugin("unknown")).toThrow();
   });
 });

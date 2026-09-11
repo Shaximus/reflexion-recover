@@ -10,6 +10,7 @@ import { KeplrPlugin } from "../plugins/keplr/plugin.js";
 import { BitcoinCorePlugin } from "../plugins/bitcoin-core/plugin.js";
 import { ElectrumPlugin } from "../plugins/electrum/plugin.js";
 import { MetamaskPlugin } from "../plugins/metamask/plugin.js";
+import { Bip38Plugin } from "../plugins/bip38/plugin.js";
 
 /**
  * Type → plugin instances. Extend this map (never the pipeline) to support more
@@ -17,12 +18,12 @@ import { MetamaskPlugin } from "../plugins/metamask/plugin.js";
  */
 const registry = new Map<WalletType, WalletPlugin>();
 
-// Keplr, Bitcoin Core, Electrum, and MetaMask are implemented. BIP-38 is
-// detected by the identifier but has no plugin yet.
+// Keplr, Bitcoin Core, Electrum, MetaMask, and BIP-38 are implemented.
 registry.set("keplr", new KeplrPlugin());
 registry.set("bitcoin-core", new BitcoinCorePlugin());
 registry.set("electrum", new ElectrumPlugin());
 registry.set("metamask", new MetamaskPlugin());
+registry.set("bip38", new Bip38Plugin());
 
 /**
  * Resolve the {@link WalletPlugin} for a wallet type.
