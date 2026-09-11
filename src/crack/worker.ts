@@ -12,7 +12,7 @@
 
 import { workerData, parentPort } from "node:worker_threads";
 import type { WalletPlugin, WalletParams } from "../types/wallet.js";
-import { KeplrPlugin } from "../plugins/keplr/plugin.js";
+import { getPlugin } from "../identify/registry.js";
 
 export interface BatchResult {
   /** True iff at least one candidate in the batch verified as the password. */
@@ -26,16 +26,16 @@ export interface BatchResult {
  * (the plugin itself is not structurally-cloneable). `verify()` is a pure
  * function of (password, params), so a freshly-built plugin reproduces the
  * exact same result as the main process.
+ *
+ * This delegates to the plugin registry — the single source of truth that maps
+ * every WalletType to its plugin — so the worker rebuilds the exact same
+ * verifier the main process used. An unregistered type throws, which the
+ * WorkerPool maps to `{ found: false }`: it can never silently pass a candidate
+ * as "found", and (with every supported type registered) can never produce a
+ * false negative either.
  */
 export function buildPluginFromType(params: WalletParams): WalletPlugin {
-  switch (params.walletType) {
-    case "keplr":
-      return new KeplrPlugin();
-    default:
-      throw new Error(
-        `worker: no verifier registered for wallet type "${params.walletType}"`
-      );
-  }
+  return getPlugin(params.walletType);
 }
 
 /**

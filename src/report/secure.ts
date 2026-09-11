@@ -20,6 +20,7 @@ import {
   aes256GcmEncrypt,
   aes256GcmDecrypt,
   sha256,
+  constantTimeEqual,
 } from "../utils/crypto-helpers.js";
 import type { EncryptedCredentials } from "../types/report.js";
 
@@ -84,5 +85,8 @@ export function decryptCredentials(enc: EncryptedCredentials, password: string):
  */
 export function verifyPassword(enc: EncryptedCredentials, password: string): boolean {
   const hash = sha256(Buffer.from(password, "utf8"), true) as string;
-  return hash === enc.protectionPassword;
+  // Constant-time comparison (guide §8.4): a plain `===` on the hex strings
+  // leaks how close a wrong guess is (short-circuit on first differing char).
+  // Compare the 32-byte digests as buffers constant-time instead.
+  return constantTimeEqual(Buffer.from(hash, "hex"), Buffer.from(enc.protectionPassword, "hex"));
 }

@@ -19,7 +19,7 @@
 // rather than producing an incorrect result. Parallelism is never allowed to
 // sacrifice correctness.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { Worker } from "node:worker_threads";
 import { fileURLToPath } from "node:url";
@@ -105,6 +105,13 @@ class WorkerPool {
       dirname(fileURLToPath(import.meta.url)),
       "worker.js"
     );
+    // The worker script is a sibling emitted alongside this module at build time.
+    // If it is absent (e.g. source-only / test runs), throw so the caller degrades
+    // to in-process verification rather than spawning workers that error out and
+    // would silently resolve every batch as { found: false } (a false negative).
+    if (!existsSync(workerUrl)) {
+      throw new Error(`crack: worker script not found at ${workerUrl}`);
+    }
     this.workers = [];
     for (let i = 0; i < count; i++) {
       const worker = new Worker(workerUrl, { workerData: { params } });
