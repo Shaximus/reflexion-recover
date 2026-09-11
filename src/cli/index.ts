@@ -1,0 +1,58 @@
+// The `recover` CLI program.
+//
+// OFFLINE ONLY: every command is pure local crypto / file I/O — the program
+// makes no network calls anywhere.
+//
+// Global flags:
+//   -v, --verbose          extra (non-sensitive) detail to the terminal
+//   --log-file <path>      append a NON-sensitive log (never a password/mnemonic)
+//   --session-dir <dir>    where checkpoints / reports live
+//
+// Subcommands (the operator entry points, guide §3):
+//   recover identify <file>
+//   recover crack <wallet-file> <profile-file>
+//   recover decrypt <wallet-file> --password <pw>
+//   recover intake --output <profile.json>
+//   recover forensics <image>       (stub — Phase 3)
+//   recover report <session-dir>    (stub — Phase 2)
+
+import { Command } from "commander";
+
+import { registerIdentify } from "./commands/identify.js";
+import { registerCrack } from "./commands/crack.js";
+import { registerDecrypt } from "./commands/decrypt.js";
+import { registerIntake } from "./commands/intake.js";
+import { registerForensics } from "./commands/forensics.js";
+import { registerReport } from "./commands/report.js";
+
+/** Build the fully-wired commander program (used by the entry point and tests). */
+export function buildProgram(): Command {
+  const program = new Command();
+  program
+    .name("recover")
+    .description("Offline crypto-wallet password recovery toolkit")
+    .version("1.0.0")
+    .option("-v, --verbose", "verbose (non-sensitive) output")
+    .option("--log-file <path>", "append a NON-sensitive log to this file")
+    .option("--session-dir <dir>", "session directory (checkpoints, reports)")
+    .showHelpAfterError();
+
+  registerIdentify(program);
+  registerCrack(program);
+  registerDecrypt(program);
+  registerIntake(program);
+  registerForensics(program);
+  registerReport(program);
+
+  return program;
+}
+
+/** Parse argv and run. Called by src/index.ts (the entry point). */
+export function main(argv: string[] = process.argv): void {
+  const program = buildProgram();
+  void program.parseAsync(argv).catch((err: unknown) => {
+    // commander already prints a helpful error for most issues.
+    if (!(err instanceof Error)) throw err;
+    process.exitCode = 1;
+  });
+}
