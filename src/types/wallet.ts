@@ -12,6 +12,7 @@ export type WalletType =
   | "electrum"
   | "metamask"
   | "bip38"
+  | "aegis"
   | "unknown";
 
 /**
@@ -38,7 +39,7 @@ export interface DecryptionResult {
   walletType: WalletType;
   /** BIP-39 mnemonic, if the wallet stores one. */
   mnemonic: string | null;
-  /** Private keys / ckeys, if extractable. */
+  /** Private keys / ckeys / OTP seeds (Aegis), if extractable. Terminal-only reporting. */
   privateKeys: string[];
   /** Extended private key, if applicable (Bitcoin Core, Electrum). */
   xprv: string | null;

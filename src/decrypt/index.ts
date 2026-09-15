@@ -11,7 +11,12 @@
 // client-provided and never fetched from a blockchain API.
 
 export { decryptWallet } from "./decryptor.js";
-export { verify, deriveAddressForMnemonic, type VerificationResult } from "./verifier.js";
+export {
+  verify,
+  deriveAddressForMnemonic,
+  canIndependentlyVerify,
+  type VerificationResult,
+} from "./verifier.js";
 
 import type {
   DecryptionResult,
