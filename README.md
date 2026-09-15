@@ -49,6 +49,17 @@ recover forensics <image>              # carve wallet files from disk images (Ph
 recover report <session-dir> --format md  # client deliverable
 ```
 
+Network forensics (see `docs/NETFORENSICS.md`):
+
+```
+recover meter capture --window 600 --output ./evidence   # sealed on-device window (USB adb)
+recover meter account <pcap>                             # wire ground-truth accounting
+recover meter delta <pcap> --netstats <file> --out delta.md  # wire-vs-meter finding
+recover tdecrypt keys <xfrm-dump> --out sas.json         # IPsec SAs + keys from kernel state
+recover tdecrypt esp <pcap> --keys sas.json --out inner.pcap # pure-TS ESP unwrap (CBC/GCM)
+recover tdecrypt tls <pcap> --keylog <file>              # TLS keylog pairing (via tshark)
+```
+
 ### End-to-end (verified)
 
 ```
@@ -70,6 +81,7 @@ $ recover decrypt tests/fixtures/keplr/test-vault.json --password "..." --expect
 | 2 | **Electrum** | PBKDF2 / AES | 🔜 |
 | 3 | **MetaMask** | PBKDF2-SHA256 (600000) + AES-256-GCM | 🔜 |
 | 3 | **BIP-38** paper wallet | scrypt + AES-256-CBC | 🔜 |
+| 3 | **Aegis** 2FA vault (TOTP/HOTP) | scrypt (32768/8/1) + AES-256-GCM | ✅ **done, oracle-verified** |
 
 ## Throughput (measured on Ryzen 9950X, 32 logical cores)
 
