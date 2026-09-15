@@ -161,8 +161,14 @@ export async function runCrack(input: CrackInput): Promise<CrackOutcome> {
           "  confirm with: recover decrypt --expected-address <your-address> (offline)"
         )
       );
+    } else if (decrypted.privateKeys.length > 0) {
+      // Non-HD secret material (e.g. Aegis OTP seeds) — terminal only (§8.4).
+      emit(green(`  recovered ${decrypted.privateKeys.length} stored secret(s) from the vault`));
+      for (const secret of decrypted.privateKeys) {
+        logger.reportSecret(`  recovered secret (terminal only): ${secret}`);
+      }
     } else {
-      emit(red("  password found but full decryption produced no mnemonic"));
+      emit(red("  password found but full decryption produced no recoverable material"));
     }
   } catch (err) {
     // Decryption routing is best-effort; the password itself is still the win.
