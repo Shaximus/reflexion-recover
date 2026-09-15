@@ -251,6 +251,19 @@ function signalFromJson(text: string | null): Signal | null {
     return { type: "bitcoin-core", confidence: 0.95, version, extractedParams: json };
   }
 
+  // -- Aegis Authenticator: top-level `header` holding `slots`, plus a `db` field. --
+  //    (slots is an array when the vault is encrypted, null when stored plain.)
+  const aegisHeader = isPlainObject(json.header) ? json.header : null;
+  if (aegisHeader !== null && hasKey(aegisHeader, "slots") && hasKey(json, "db")) {
+    const encrypted = Array.isArray(aegisHeader.slots);
+    return {
+      type: "aegis",
+      confidence: encrypted ? 0.95 : 0.9,
+      version,
+      extractedParams: json,
+    };
+  }
+
   return null;
 }
 
