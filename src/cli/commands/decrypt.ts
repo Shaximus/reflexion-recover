@@ -15,7 +15,7 @@ import { green, yellow, red, gray } from "../colors.js";
 
 import { detectWallet } from "../../identify/index.js";
 import { getPlugin } from "../../identify/registry.js";
-import { confirmRecovery, decryptWallet } from "../../decrypt/index.js";
+import { confirmRecovery, decryptWallet, canIndependentlyVerify } from "../../decrypt/index.js";
 import { buildContextFromCommand } from "../context.js";
 
 import type { CliContext } from "../context.js";
@@ -103,7 +103,16 @@ export async function runDecrypt(input: DecryptInput): Promise<DecryptResult> {
 
   // 2. Recovery. With an expected address this is the full confirmation chain
   //    (false-positive gate); without it we can only decrypt, not verify.
-  if (address !== null) {
+  //    Types with no mnemonic→address path (aegis, bip38) skip the gate: for
+  //    AEAD-tagged vaults the GCM tag itself already proves the password.
+  if (address !== null && !canIndependentlyVerify(detection.type)) {
+    emit(
+      yellow(
+        `  note: ${detection.type} has no mnemonic→address path — ignoring --expected-address`
+      )
+    );
+  }
+  if (address !== null && canIndependentlyVerify(detection.type)) {
     const out = await confirmRecovery(password, params, pluginForType(detection.type), address);
     if (out.confirmed) {
       emit(green(`✓ CONFIRMED — recovery verified against ${address}`));
@@ -148,6 +157,26 @@ export async function runDecrypt(input: DecryptInput): Promise<DecryptResult> {
     logger.reportSecret(`  recovered mnemonic (terminal only): ${result.mnemonic}`);
     for (const addr of result.addresses) {
       emit(gray(`  derived ${addr.chain}: ${addr.address}`));
+    }
+    return {
+      ok: true,
+      confirmed: false,
+      status: "not_confirmed",
+      verified: false,
+      verificationDetails: "no expected address provided — verification skipped",
+      address: null,
+      recovered: true,
+      reportLines: lines,
+    };
+  }
+
+  // Non-HD secret material (e.g. Aegis OTP seeds — mnemonic is null by design).
+  if (result.privateKeys.length > 0) {
+    emit(yellow("⚠ decrypted but NOT independently verified (no --expected-address)"));
+    emit(gray(`  ${result.privateKeys.length} stored secret(s) recovered`));
+    // Terminal only (guide §8.4) — never logged.
+    for (const secret of result.privateKeys) {
+      logger.reportSecret(`  recovered secret (terminal only): ${secret}`);
     }
     return {
       ok: true,
