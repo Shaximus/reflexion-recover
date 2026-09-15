@@ -68,9 +68,18 @@ function planForWalletType(walletType: WalletType): DerivationPlan | null {
     case "metamask":
       return { chain: "eth", path: PATHS.eth, kind: "eth" };
     default:
-      // bip38 / unknown / anything else: no mnemonic->BIP-44 re-derivation.
+      // bip38 / aegis / unknown / anything else: no mnemonic->BIP-44 re-derivation.
       return null;
   }
+}
+
+/**
+ * Whether a wallet type supports the mnemonic→address re-derivation gate.
+ * False for types with no BIP-44 mnemonic path (bip38, aegis, unknown) — for
+ * AEAD-tagged vaults like Aegis the GCM tag is itself the proof of password.
+ */
+export function canIndependentlyVerify(walletType: WalletType): boolean {
+  return planForWalletType(walletType) !== null;
 }
 
 /**
