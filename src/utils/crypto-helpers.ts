@@ -11,6 +11,7 @@ import {
   createCipheriv,
   createDecipheriv,
   scrypt as scryptNode,
+  scryptSync as nodeScryptSync,
 } from "node:crypto";
 
 // ---------------------------------------------------------------------------
@@ -58,6 +59,25 @@ export function scryptKey(
       else resolve(derivedKey);
     });
   });
+}
+
+/**
+ * Synchronous scrypt. Used by Aegis (N=32768, r=8, p=1), whose verify path must
+ * be sync — the cracker's verifyBatch is synchronous, so the async scryptKey
+ * cannot serve it. maxmem: 128*N*r = 32 MiB at Aegis defaults — exactly Node's
+ * default scrypt ceiling — so explicit headroom is required or derivation
+ * throws "memory limit exceeded".
+ */
+export function scryptKeySync(
+  password: string,
+  salt: Buffer,
+  N = 32768,
+  r = 8,
+  p = 1,
+  keylen = 32
+): Buffer {
+  const maxmem = Math.max(64 * 1024 * 1024, 2 * 128 * N * r * p);
+  return nodeScryptSync(password, salt, keylen, { N, r, p, maxmem });
 }
 
 // ---------------------------------------------------------------------------
