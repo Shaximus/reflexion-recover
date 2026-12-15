@@ -6,8 +6,9 @@
 //
 // SECURITY (guide §8.4): the recovered mnemonic / password are written to the
 // TERMINAL ONLY via `logger.reportSecret`. They are NEVER written to a log
-// file, and they are NOT carried in the returned {@link DecryptResult}
-// structure. `--expected-address` is a client-provided value; it is never
+// file. The CLI ignores the additive `mnemonic` field on {@link DecryptResult};
+// it exists for server adapters (ui) that need the recovered value in
+// memory. `--expected-address` is a client-provided value; it is never
 // fetched from a blockchain API.
 
 import { Command } from "commander";
@@ -41,6 +42,11 @@ export interface DecryptResult {
   address: string | null;
   /** Whether a mnemonic was recovered (boolean only — never the value). */
   recovered: boolean;
+  /**
+   * The recovered mnemonic value, when one was recovered (additive; the CLI
+   * ignores it — terminal reporting stays via logger.reportSecret, guide §8.4).
+   */
+  mnemonic?: string | null;
   reportLines: string[];
   error?: string;
 }
@@ -132,6 +138,7 @@ export async function runDecrypt(input: DecryptInput): Promise<DecryptResult> {
         verificationDetails: out.verification.details,
         address,
         recovered: out.result.mnemonic !== null,
+        mnemonic: out.result.mnemonic,
         reportLines: lines,
       };
     }
@@ -166,6 +173,7 @@ export async function runDecrypt(input: DecryptInput): Promise<DecryptResult> {
       verificationDetails: "no expected address provided — verification skipped",
       address: null,
       recovered: true,
+      mnemonic: result.mnemonic,
       reportLines: lines,
     };
   }
