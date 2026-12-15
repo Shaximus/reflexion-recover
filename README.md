@@ -59,9 +59,9 @@ recover solana --keypair <file|secret>  # import a Solana keypair export and emi
 All secret-carrying commands (`seed-recover`, `passphrase-crack`, `path-scan`,
 `key-forensics`) accept their secret via `--<flag>-file` (recommended; `chmod 600`)
 or `--<flag>-stdin` instead of a literal argv value: argv is visible in `ps aux`
-and lands in shell history. `seed-recover` uses the `--phrase-*` family;
-`passphrase-crack` and `path-scan` use `--mnemonic-*` (path-scan also takes
-`--passphrase-*`); `key-forensics` has only the mnemonic family (`--mnemonic-*`,
+and lands in shell history. `seed-recover` uses the `--phrase-*` family and,
+for the optional 25th word, `--passphrase-*`; `passphrase-crack` and
+`path-scan` use `--mnemonic-*` (path-scan also takes `--passphrase-*`); `key-forensics` has only the mnemonic family (`--mnemonic-*`,
 bip85 mode) — its `--key` and `--seed-hex` ride argv with no file/stdin form.
 
 Network forensics (see `docs/NETFORENSICS.md`):
