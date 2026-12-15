@@ -16,10 +16,9 @@ interface SolanaResponse {
  * argv); anything else is parsed as a LITERAL base58/base64 keypair (the form
  * body keeps literals off ps aux). The response is no-store and may carry the
  * privateKey inline in `secrets`, so the input and result live in React state
- * only. Result card: address (non-secret, display + copy), a SecretField
- * reveal for the privateKey when the server returned one, and the written
- * keypair.json path when --out wrote one. The input is cleared after a
- * successful scan (a pasted literal is a request-body secret).
+ * only. Result card: address (non-secret, display + copy) and a SecretField
+ * reveal for the privateKey when the server returned one. The input is
+ * cleared after a successful scan (a pasted literal is a request-body secret).
  */
 export function SolanaPage() {
   const [keypair, setKeypair] = useState("");
@@ -96,12 +95,6 @@ export function SolanaPage() {
               {scan.secrets.map((s) => (
                 <SecretField key={s.name} name={s.name} value={s.value} />
               ))}
-            </div>
-          )}
-          {result.written !== null && (
-            <div className="text-sm font-mono">
-              <span className="text-slate-400">written: </span>
-              <span className="break-all">{result.written}</span>
             </div>
           )}
         </section>

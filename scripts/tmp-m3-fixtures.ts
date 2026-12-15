@@ -1,5 +1,5 @@
 /**
- * Task 7 walkthrough fixture generator (temporary — deleted after use).
+ * Task 7 walkthrough fixture generator (kept for reproducibility).
  * Every value mirrors a pinned test recipe; see comments per fixture.
  */
 import { mnemonicToSeedSync } from "bip39";

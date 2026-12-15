@@ -2,7 +2,7 @@
 // surfaces. `/api/commands` (routes/health.ts) serves: manifest entries whose
 // mode is "sync", PLUS job entries whose id has a registered runner in
 // JobService — the manifest never advertises a job capability that isn't
-// registered. Fourteen entries: the M2 operator surface plus the six M3
+// registered. Fourteen entries: the M2 operator surface plus the seven M3
 // recovery-suite capabilities (passphrase-crack, brain-crack, key-forensics,
 // artifacts, forensics jobs; solana + path-scan sync) — full command parity.
 
