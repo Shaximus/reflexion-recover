@@ -5,7 +5,9 @@
 //
 // Derives the standard first-N address indices for the supported coins:
 //   btc     -> BIP-44 legacy, BIP-49 nested-segwit, BIP-84 native-segwit
-//              (bitcoinjs-lib payments + the `bip32` factory on tiny-secp256k1)
+//              (bitcoinjs-lib payments + the `bip32` factory on tiny-secp256k1);
+//              BIP-86 taproot is also available via deriveBtcAddress() (used by
+//              the path scanner in path-scanner.ts)
 //   eth     -> BIP-44 m/44'/60'/0'/0/i (ethers v6 HDNodeWallet)
 //   cosmos  -> BIP-44 m/44'/118'/0'/0/i — the EXACT Slip10 + bech32 pattern
 //              the Keplr plugin uses (src/plugins/keplr/plugin.ts):
@@ -15,7 +17,7 @@
 import { HDNodeWallet } from "ethers";
 import { Slip10, Slip10Curve, stringToPath } from "@cosmjs/crypto";
 import { pubkeyToAddress } from "@cosmjs/amino";
-import { BIP32Factory, type BIP32API } from "bip32";
+import { BIP32Factory, type BIP32API, type BIP32Interface } from "bip32";
 import * as secp256k1 from "tiny-secp256k1";
 import * as bitcoin from "bitcoinjs-lib";
 
@@ -57,76 +59,120 @@ function getBip32(): BIP32API {
   return bip32Api;
 }
 
+/** The BTC address formats {@link deriveBtcAddress} can produce. */
+export type BtcAddressFormat = "legacy" | "nested-segwit" | "native-segwit" | "taproot";
+
+/** Mainnet BTC BIP-32 root node for a seed (bip32 + tiny-secp256k1). */
+export function btcRootNode(seed: Buffer): BIP32Interface {
+  return getBip32().fromSeed(seed, bitcoin.networks.bitcoin);
+}
+
+/**
+ * Derive ONE BTC address from a root node at one BIP-32 path.
+ * "taproot" is BIP-86: single-key key-path spend, where the output key is the
+ * BIP-341 tweak of the x-only internal key (bitcoinjs-lib payments.p2tr).
+ */
+export function deriveBtcAddress(
+  root: BIP32Interface,
+  path: string,
+  format: BtcAddressFormat
+): DerivedAddress {
+  const network = bitcoin.networks.bitcoin;
+  const pubkey = Buffer.from(root.derivePath(path).publicKey);
+  switch (format) {
+    case "legacy":
+      return {
+        path,
+        format,
+        address: bitcoin.payments.p2pkh({ pubkey, network }).address ?? "",
+      };
+    case "nested-segwit":
+      return {
+        path,
+        format,
+        address:
+          bitcoin.payments.p2sh({
+            redeem: bitcoin.payments.p2wpkh({ pubkey, network }),
+            network,
+          }).address ?? "",
+      };
+    case "native-segwit":
+      return {
+        path,
+        format,
+        address: bitcoin.payments.p2wpkh({ pubkey, network }).address ?? "",
+      };
+    case "taproot":
+      // p2tr needs the secp256k1 ECC backend registered on bitcoinjs-lib.
+      bitcoin.initEccLib(secp256k1 as unknown as Parameters<typeof bitcoin.initEccLib>[0]);
+      return {
+        path,
+        format,
+        address:
+          bitcoin.payments.p2tr({ internalPubkey: pubkey.subarray(1, 33), network }).address ??
+          "",
+      };
+  }
+}
+
 /** Derive the first `count` BTC addresses across BIP-44/49/84 paths. */
 function deriveBtc(seed: Buffer, count: number): DerivedAddress[] {
-  const network = bitcoin.networks.bitcoin;
-  const root = getBip32().fromSeed(seed, network);
+  const root = btcRootNode(seed);
   const out: DerivedAddress[] = [];
   for (let i = 0; i < count; i++) {
-    // BIP-44 legacy (p2pkh).
-    const path44 = `m/44'/0'/0'/0/${i}`;
-    const pk44 = root.derivePath(path44);
-    out.push({
-      path: path44,
-      address:
-        bitcoin.payments.p2pkh({ pubkey: Buffer.from(pk44.publicKey), network }).address ?? "",
-      format: "legacy",
-    });
-    // BIP-49 nested segwit (p2sh-wpkh).
-    const path49 = `m/49'/0'/0'/0/${i}`;
-    const pk49 = root.derivePath(path49);
-    out.push({
-      path: path49,
-      address:
-        bitcoin.payments.p2sh({
-          redeem: bitcoin.payments.p2wpkh({ pubkey: Buffer.from(pk49.publicKey), network }),
-          network,
-        }).address ?? "",
-      format: "nested-segwit",
-    });
-    // BIP-84 native segwit (p2wpkh).
-    const path84 = `m/84'/0'/0'/0/${i}`;
-    const pk84 = root.derivePath(path84);
-    out.push({
-      path: path84,
-      address:
-        bitcoin.payments.p2wpkh({ pubkey: Buffer.from(pk84.publicKey), network }).address ?? "",
-      format: "native-segwit",
-    });
+    out.push(deriveBtcAddress(root, `m/44'/0'/0'/0/${i}`, "legacy"));
+    out.push(deriveBtcAddress(root, `m/49'/0'/0'/0/${i}`, "nested-segwit"));
+    out.push(deriveBtcAddress(root, `m/84'/0'/0'/0/${i}`, "native-segwit"));
   }
   return out;
 }
 
+/** ETH root wallet for a seed (ethers v6 HDNodeWallet). */
+export function ethRootNode(seed: Buffer): HDNodeWallet {
+  return HDNodeWallet.fromSeed(seed);
+}
+
+/** Derive ONE ETH address from a root wallet at one BIP-32 path. */
+export function deriveEthAddress(root: HDNodeWallet, path: string): DerivedAddress {
+  return { path, address: root.derivePath(path).address, format: "eth-secp256k1" };
+}
+
 /** Derive the first `count` ETH addresses (BIP-44, ethers v6 HDNodeWallet). */
 function deriveEth(seed: Buffer, count: number): DerivedAddress[] {
-  const root = HDNodeWallet.fromSeed(seed);
+  const root = ethRootNode(seed);
   const out: DerivedAddress[] = [];
   for (let i = 0; i < count; i++) {
-    const path = `m/44'/60'/0'/0/${i}`;
-    out.push({ path, address: root.derivePath(path).address, format: "eth-secp256k1" });
+    out.push(deriveEthAddress(root, `m/44'/60'/0'/0/${i}`));
   }
   return out;
+}
+
+/**
+ * Derive ONE Cosmos address at one BIP-32 path — the exact Slip10 + bech32
+ * pattern from the Keplr plugin.
+ */
+export function deriveCosmosAddressAt(seed: Buffer, path: string): DerivedAddress {
+  // Exact Slip10 + bech32 pattern from the Keplr plugin.
+  const derived = Slip10.derivePath(Slip10Curve.Secp256k1, seed, stringToPath(path));
+  const compressed = secp256k1.pointFromScalar(derived.privkey, true);
+  if (compressed === null) {
+    throw new Error(`seed-recover: failed to derive pubkey at ${path}`);
+  }
+  return {
+    path,
+    address: pubkeyToAddress(
+      { type: "tendermint/PubKeySecp256k1", value: Buffer.from(compressed).toString("base64") },
+      "cosmos"
+    ),
+    format: "cosmos-bech32",
+  };
 }
 
 /** Derive the first `count` Cosmos addresses (BIP-44 coin type 118). */
 function deriveCosmos(seed: Buffer, count: number): DerivedAddress[] {
   const out: DerivedAddress[] = [];
   for (let i = 0; i < count; i++) {
-    const path = `m/44'/118'/0'/0/${i}`;
-    // Exact Slip10 + bech32 pattern from the Keplr plugin.
-    const derived = Slip10.derivePath(Slip10Curve.Secp256k1, seed, stringToPath(path));
-    const compressed = secp256k1.pointFromScalar(derived.privkey, true);
-    if (compressed === null) {
-      throw new Error(`seed-recover: failed to derive pubkey at ${path}`);
-    }
-    out.push({
-      path,
-      address: pubkeyToAddress(
-        { type: "tendermint/PubKeySecp256k1", value: Buffer.from(compressed).toString("base64") },
-        "cosmos"
-      ),
-      format: "cosmos-bech32",
-    });
+    out.push(deriveCosmosAddressAt(seed, `m/44'/118'/0'/0/${i}`));
   }
   return out;
 }

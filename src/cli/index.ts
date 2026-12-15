@@ -13,6 +13,7 @@
 //   recover crack <wallet-file> <profile-file>
 //   recover seed-recover --phrase "<partial mnemonic>" --address <addr> --coin <c>
 //   recover passphrase-crack --mnemonic "<phrase>" --address <addr> --coin <c> --profile <profile.json>
+//   recover path-scan --mnemonic "<phrase>" [--coin <btc|eth|cosmos|sol|all>] [--depth <n>]
 //   recover decrypt <wallet-file> --password <pw>
 //   recover intake --output <profile.json>
 //   recover forensics <image>       (carve wallet fragments)
@@ -25,6 +26,7 @@ import { registerIdentify } from "./commands/identify.js";
 import { registerCrack } from "./commands/crack.js";
 import { registerSeedRecover } from "./commands/seed-recover.js";
 import { registerPassphraseCrack } from "./commands/passphrase-crack.js";
+import { registerPathScan } from "./commands/path-scan.js";
 import { registerDecrypt } from "./commands/decrypt.js";
 import { registerIntake } from "./commands/intake.js";
 import { registerForensics } from "./commands/forensics.js";
@@ -47,6 +49,7 @@ export function buildProgram(): Command {
   registerCrack(program);
   registerSeedRecover(program);
   registerPassphraseCrack(program);
+  registerPathScan(program);
   registerDecrypt(program);
   registerIntake(program);
   registerForensics(program);

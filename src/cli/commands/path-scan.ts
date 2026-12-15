@@ -1,0 +1,125 @@
+// `recover path-scan --mnemonic "word1 ... wordN" [--passphrase <pw>]
+//   [--coin <btc|eth|cosmos|sol|all>] [--depth <n>]`
+//
+// OFFLINE ONLY. Derives addresses across ALL standard derivation paths for
+// the mnemonic (and optional passphrase) and prints them grouped by coin and
+// scheme, so the user can check them against a block explorer manually —
+// this command never contacts the network.
+//
+// SECURITY (guide §8.4): the mnemonic and passphrase are secrets and are NEVER
+// printed or logged; the derived addresses are NOT secrets and print to the
+// terminal via `logger.report`. Nothing is written to any file.
+
+import { Command } from "commander";
+import { mnemonicToSeedSync, validateMnemonic } from "bip39";
+import { green, red, gray } from "../colors.js";
+
+import { scanDerivationPaths, type PathScanGroup } from "../../seed-recover/path-scanner.js";
+import { buildContextFromCommand } from "../context.js";
+
+import type { CliContext } from "../context.js";
+
+export interface PathScanInput {
+  /** Full BIP-39 mnemonic (the secret — never printed). */
+  mnemonic: string;
+  /** BIP-39 passphrase (25th word), if any (the secret — never printed). */
+  passphrase?: string;
+  /** btc | eth | cosmos | sol | all (default: all). */
+  coin: string;
+  /** Address indices per path (default 5). */
+  depth: number;
+  ctx: CliContext;
+}
+
+export interface PathScanOutcome {
+  ok: boolean;
+  /** The derived groups (addresses are not secret). */
+  groups: PathScanGroup[];
+  reportLines: string[];
+  error?: string;
+}
+
+/** Display label per coin group heading. */
+const COIN_LABELS: Record<string, string> = {
+  btc: "BTC",
+  eth: "ETH",
+  cosmos: "Cosmos",
+  sol: "Solana",
+};
+
+/**
+ * Run the path-scan command: derive addresses for every standard path and
+ * print them grouped by coin + scheme (terminal only).
+ */
+export async function runPathScan(input: PathScanInput): Promise<PathScanOutcome> {
+  const { ctx } = input;
+  const { logger } = ctx;
+  const lines: string[] = [];
+
+  const emit = (line: string): void => {
+    lines.push(line);
+    logger.report(line);
+  };
+
+  const fail = (message: string): PathScanOutcome => {
+    logger.error(message);
+    emit(red(message));
+    return { ok: false, groups: [], reportLines: lines, error: message };
+  };
+
+  if (!validateMnemonic(input.mnemonic)) {
+    return fail("path-scan: invalid mnemonic — not a valid BIP-39 phrase (check the words)");
+  }
+
+  let groups: PathScanGroup[];
+  try {
+    const seed = mnemonicToSeedSync(input.mnemonic, input.passphrase ?? "");
+    groups = scanDerivationPaths(seed, { coin: input.coin, depth: input.depth });
+  } catch (err) {
+    return fail(`path-scan: ${(err as Error).message}`);
+  }
+
+  emit(
+    green(
+      `path-scan: derivation paths for mnemonic (first ${input.depth} address indices per path):`
+    )
+  );
+  for (const group of groups) {
+    emit("");
+    emit(green(`${COIN_LABELS[group.coin] ?? group.coin} — ${group.scheme}`));
+    for (const derived of group.addresses) {
+      emit(gray(`  ${derived.path}  →  ${derived.address}  (${derived.format})`));
+    }
+  }
+
+  return { ok: true, groups, reportLines: lines };
+}
+
+/**
+ * Register `recover path-scan --mnemonic "..." [--passphrase <pw>]
+ * [--coin <btc|eth|cosmos|sol|all>] [--depth <n>]`.
+ */
+export function registerPathScan(program: Command): void {
+  program
+    .command("path-scan")
+    .description(
+      "Derive addresses across ALL standard derivation paths for a mnemonic (offline; check them against a block explorer)"
+    )
+    .requiredOption("--mnemonic <phrase>", "the full BIP-39 mnemonic (secret; never printed)")
+    .option("--passphrase <pw>", "BIP-39 passphrase (25th word), if the wallet used one")
+    .option("--coin <coin>", "chain to scan: btc | eth | cosmos | sol | all", "all")
+    .option("--depth <n>", "address indices to derive per path (default 5)", "5")
+    .action((opts: Record<string, unknown>, command: Command) => {
+      const ctx = buildContextFromCommand(command);
+      void runPathScan({
+        mnemonic: String(opts.mnemonic),
+        passphrase: typeof opts.passphrase === "string" ? opts.passphrase : undefined,
+        coin: String(opts.coin),
+        depth: Number(opts.depth),
+        ctx,
+      }).catch((err: Error) => {
+        ctx.logger.error(`path-scan: ${err.message}`);
+        process.exitCode = 1;
+      });
+    });
+}
