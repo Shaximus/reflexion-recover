@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, renameSync, readdirSync, writeFileSync, exists
 import { dirname, join } from "node:path";
 import type { JobRecord } from "../types.js";
 
-const SECRET_KEY = /passphrase|password|mnemonic|secret|phrase|privkey|privatekey/i;
+const SECRET_KEY = /passphrase|password|mnemonic|secret|phrase|privkey|privatekey|seed/i;
 
 export function maskParams(params: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};

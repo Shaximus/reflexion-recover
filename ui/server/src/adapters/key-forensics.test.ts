@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { secp256k1 } from "@noble/curves/secp256k1";
+import { mnemonicToSeedSync } from "bip39";
 import { createApp } from "../app.js";
 import { loadConfig } from "../config.js";
 import { JobRegistry } from "../jobs/registry.js";
@@ -143,6 +144,19 @@ describe("key-forensics adapter (job)", () => {
     for (const word of ["fortune", "balcony", "hurdle"]) {
       expect(disk).not.toContain(word);
     }
+  }, 30000);
+
+  it("bip85 (seedHex): derives the same oracle WIF and never writes the seed to disk", async () => {
+    // The BIP-32 seed is the root entropy for the whole derived hierarchy, so
+    // the unmasked seedHex on disk would defeat the mnemonic masking above.
+    const seedHex = mnemonicToSeedSync(ORACLE_MNEMONIC, "").toString("hex");
+    const { app, svc, cfg } = compose();
+    const jobId = await startJob(app, { mode: "bip85", seedHex, apps: "2", indices: "0" });
+    expect(await pollTerminal(svc, jobId)).toBe("found");
+    expect(await revealSecrets(app, jobId)).toEqual([{ name: BIP85_APP2_PATH, value: BIP85_APP2_WIF }]);
+    const disk = readFileSync(join(cfg.sessionDir, "ui", "jobs", `${jobId}.json`), "utf8");
+    expect(disk).toContain('"seedHex": "***"');
+    expect(disk).not.toContain(seedHex);
   }, 30000);
 
   it("fails fast with a clean error when the mode's required param is missing", async () => {

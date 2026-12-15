@@ -211,10 +211,14 @@ function runXprvRepair(input: KeyForensicsInput): KeyForensicsResult {
     if (c.privateKeyHex !== undefined) {
       ctx.logger.reportSecret(`  private key (hex): ${c.privateKeyHex}`);
     }
-    // Additive: primary artifact (repaired extended key) first per candidate.
-    secrets.push({ name: c.format, value: c.extendedKey });
+    // Additive: private key first per candidate when recoverable — the
+    // repaired extended key can be a public xpub artifact (no private key
+    // recovered), which is not a secret in the vault sense.
     if (c.privateKeyHex !== undefined) {
       secrets.push({ name: "private-key-hex", value: c.privateKeyHex });
+      secrets.push({ name: c.format, value: c.extendedKey });
+    } else {
+      secrets.push({ name: c.format, value: c.extendedKey });
     }
   }
   return { ok: result.ok, mode: input.mode, message: result.message, secretCount: result.candidates.length, secrets };

@@ -30,7 +30,7 @@ const paramsSchema = z.object({
   mnemonic: z.string().min(1).optional(),
   /** bip85 parent mnemonic file (resolved within allowed roots). */
   mnemonicFile: z.string().min(1).optional(),
-  /** bip85 raw BIP-32 seed hex (alternative to the mnemonic family). */
+  /** bip85 raw BIP-32 seed hex (alternative to the mnemonic family) — SECRET_KEY-matched name → registry-masked. */
   seedHex: z.string().min(1).optional(),
   /** bip85 comma-separated app numbers. */
   apps: z.string().min(1).optional(),
