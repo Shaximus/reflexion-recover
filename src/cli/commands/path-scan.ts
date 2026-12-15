@@ -1,10 +1,15 @@
-// `recover path-scan --mnemonic "word1 ... wordN" [--passphrase <pw>]
-//   [--coin <btc|eth|cosmos|sol|all>] [--depth <n>]`
+// `recover path-scan (--mnemonic "word1 ... wordN" | --mnemonic-file <path> |
+//   --mnemonic-stdin) [--passphrase <pw>] [--coin <btc|eth|cosmos|sol|all>]
+//   [--depth <n>]`
 //
 // OFFLINE ONLY. Derives addresses across ALL standard derivation paths for
 // the mnemonic (and optional passphrase) and prints them grouped by coin and
 // scheme, so the user can check them against a block explorer manually —
 // this command never contacts the network.
+//
+// The mnemonic reaches the command three ways (see ../secret-input.ts): the
+// legacy --mnemonic flag (argv leaks via ps aux + shell history), a file, or
+// stdin. Exactly one source is required.
 //
 // SECURITY (guide §8.4): the mnemonic and passphrase are secrets and are NEVER
 // printed or logged; the derived addresses are NOT secrets and print to the
@@ -16,6 +21,7 @@ import { green, red, gray } from "../colors.js";
 
 import { scanDerivationPaths, type PathScanGroup } from "../../seed-recover/path-scanner.js";
 import { buildContextFromCommand } from "../context.js";
+import { resolveSecretInput } from "../secret-input.js";
 
 import type { CliContext } from "../context.js";
 
@@ -96,8 +102,9 @@ export async function runPathScan(input: PathScanInput): Promise<PathScanOutcome
 }
 
 /**
- * Register `recover path-scan --mnemonic "..." [--passphrase <pw>]
- * [--coin <btc|eth|cosmos|sol|all>] [--depth <n>]`.
+ * Register `recover path-scan (--mnemonic "..." | --mnemonic-file <path> |
+ * --mnemonic-stdin) [--passphrase <pw>] [--coin <btc|eth|cosmos|sol|all>]
+ * [--depth <n>]`.
  */
 export function registerPathScan(program: Command): void {
   program
@@ -105,21 +112,46 @@ export function registerPathScan(program: Command): void {
     .description(
       "Derive addresses across ALL standard derivation paths for a mnemonic (offline; check them against a block explorer)"
     )
-    .requiredOption("--mnemonic <phrase>", "the full BIP-39 mnemonic (secret; never printed)")
+    .option(
+      "--mnemonic <phrase>",
+      "the full BIP-39 mnemonic (secret; never printed). NOTE: argv is visible in ps aux and lands in shell history — prefer --mnemonic-file or --mnemonic-stdin"
+    )
+    .option(
+      "--mnemonic-file <path>",
+      "read the mnemonic from a file instead of argv (recommended; chmod 600 so only your user can read it; trailing whitespace is trimmed)"
+    )
+    .option(
+      "--mnemonic-stdin",
+      "read the mnemonic from stdin instead of argv (e.g. printf '%s' \"...\" | recover path-scan --mnemonic-stdin; trailing whitespace is trimmed)"
+    )
     .option("--passphrase <pw>", "BIP-39 passphrase (25th word), if the wallet used one")
     .option("--coin <coin>", "chain to scan: btc | eth | cosmos | sol | all", "all")
     .option("--depth <n>", "address indices to derive per path (default 5)", "5")
     .action((opts: Record<string, unknown>, command: Command) => {
       const ctx = buildContextFromCommand(command);
-      void runPathScan({
-        mnemonic: String(opts.mnemonic),
+      const secret = resolveSecretInput({
+        command: "path-scan",
+        name: "mnemonic",
+        direct: typeof opts.mnemonic === "string" ? opts.mnemonic : undefined,
+        file: typeof opts.mnemonicFile === "string" ? opts.mnemonicFile : undefined,
+        stdin: opts.mnemonicStdin === true,
+      });
+      if (!secret.ok) {
+        ctx.logger.error(secret.error);
+        process.exitCode = 1;
+        return;
+      }
+      return runPathScan({
+        mnemonic: secret.value,
         passphrase: typeof opts.passphrase === "string" ? opts.passphrase : undefined,
         coin: String(opts.coin),
         depth: Number(opts.depth),
         ctx,
-      }).catch((err: Error) => {
-        ctx.logger.error(`path-scan: ${err.message}`);
-        process.exitCode = 1;
-      });
+      })
+        .then(() => undefined)
+        .catch((err: Error) => {
+          ctx.logger.error(`path-scan: ${err.message}`);
+          process.exitCode = 1;
+        });
     });
 }

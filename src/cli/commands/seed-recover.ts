@@ -1,9 +1,16 @@
-// `recover seed-recover --phrase "<partial mnemonic>" --address <addr> --coin <btc|eth|cosmos>`
-//   [--positions "3,7"] [--passphrase <bip39pass>] [--no-gpu]
+// `recover seed-recover (--phrase "<partial mnemonic>" | --phrase-file <path> |
+//   --phrase-stdin) --address <addr> --coin <btc|eth|cosmos>`
+//   [--positions "3,7"] [--passphrase <bip39pass>] [--no-gpu]`
 //
 // OFFLINE ONLY. Recovers a BIP-39 mnemonic with 1-4 unknown words by
 // enumerating wordlist combinations, filtering on the BIP-39 checksum, and
 // deriving addresses until one matches the known address.
+//
+// The phrase reaches the command three ways (see ../secret-input.ts): the
+// legacy --phrase flag (argv leaks via ps aux + shell history), a file, or
+// stdin. Exactly one source is required. File/stdin content is whitespace-
+// trimmed only at the ends — interior "?" unknown-word markers are preserved
+// verbatim.
 //
 // SECURITY (guide §8.4): the recovered mnemonic goes to the TERMINAL ONLY via
 // `logger.reportSecret` — never to a log file, and never carried in the
@@ -17,6 +24,7 @@ import { mnemonicToSeedSync } from "bip39";
 import { recoverSeed } from "../../seed-recover/engine.js";
 import { deriveAddresses, validateCoin } from "../../seed-recover/derive.js";
 import { buildContextFromCommand } from "../context.js";
+import { resolveSecretInput } from "../secret-input.js";
 
 import type { CliContext } from "../context.js";
 
@@ -186,8 +194,9 @@ export async function runSeedRecover(input: SeedRecoverInput): Promise<SeedRecov
 }
 
 /**
- * Register `recover seed-recover --phrase ... --address ... --coin ...`
- * [--positions "3,7"] [--passphrase <pw>] [--no-gpu].
+ * Register `recover seed-recover (--phrase ... | --phrase-file <path> |
+ * --phrase-stdin) --address ... --coin ...` [--positions "3,7"]
+ * [--passphrase <pw>] [--no-gpu].
  */
 export function registerSeedRecover(program: Command): void {
   program
@@ -195,9 +204,17 @@ export function registerSeedRecover(program: Command): void {
     .description(
       "Recover a BIP-39 mnemonic with 1-4 unknown words, verified against a known address"
     )
-    .requiredOption(
+    .option(
       "--phrase <phrase>",
-      'partial mnemonic, unknown words marked "?" (e.g. "fortune ? kiss bottom dream obey repair legal actress hurdle offer dry")'
+      'partial mnemonic, unknown words marked "?" (e.g. "fortune ? kiss bottom dream obey repair legal actress hurdle offer dry"). NOTE: argv is visible in ps aux and lands in shell history — prefer --phrase-file or --phrase-stdin'
+    )
+    .option(
+      "--phrase-file <path>",
+      "read the partial phrase from a file instead of argv (recommended; chmod 600 so only your user can read it; trailing whitespace is trimmed, interior ? markers preserved)"
+    )
+    .option(
+      "--phrase-stdin",
+      "read the partial phrase from stdin instead of argv (e.g. printf '%s' \"...\" | recover seed-recover --phrase-stdin; trailing whitespace is trimmed, interior ? markers preserved)"
     )
     .requiredOption("--address <addr>", "known address derived from this mnemonic (the oracle)")
     .requiredOption("--coin <coin>", "chain to derive: btc | eth | cosmos")
@@ -209,17 +226,31 @@ export function registerSeedRecover(program: Command): void {
     .option("--no-gpu", "disable GPU acceleration (seed recovery is CPU-only today)")
     .action((opts: Record<string, unknown>, command: Command) => {
       const ctx = buildContextFromCommand(command);
-      void runSeedRecover({
-        phrase: String(opts.phrase),
+      const secret = resolveSecretInput({
+        command: "seed-recover",
+        name: "phrase",
+        direct: typeof opts.phrase === "string" ? opts.phrase : undefined,
+        file: typeof opts.phraseFile === "string" ? opts.phraseFile : undefined,
+        stdin: opts.phraseStdin === true,
+      });
+      if (!secret.ok) {
+        ctx.logger.error(secret.error);
+        process.exitCode = 1;
+        return;
+      }
+      return runSeedRecover({
+        phrase: secret.value,
         address: String(opts.address),
         coin: String(opts.coin),
         positions: typeof opts.positions === "string" ? opts.positions : undefined,
         passphrase: typeof opts.passphrase === "string" ? opts.passphrase : undefined,
         gpu: opts.gpu !== false,
         ctx,
-      }).catch((err: Error) => {
-        ctx.logger.error(`seed-recover: ${err.message}`);
-        process.exitCode = 1;
-      });
+      })
+        .then(() => undefined)
+        .catch((err: Error) => {
+          ctx.logger.error(`seed-recover: ${err.message}`);
+          process.exitCode = 1;
+        });
     });
 }

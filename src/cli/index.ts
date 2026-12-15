@@ -14,6 +14,9 @@
 //   recover seed-recover --phrase "<partial mnemonic>" --address <addr> --coin <c>
 //   recover passphrase-crack --mnemonic "<phrase>" --address <addr> --coin <c> --profile <profile.json>
 //   recover path-scan --mnemonic "<phrase>" [--coin <btc|eth|cosmos|sol|all>] [--depth <n>]
+//     (the three secret-carrying commands above also accept --phrase-file/--phrase-stdin
+//      and --mnemonic-file/--mnemonic-stdin so the secret never lands in argv; see
+//      src/cli/secret-input.ts)
 //   recover brain-crack --address <addr> --coin <btc|eth> --profile <profile.json>
 //   recover decrypt <wallet-file> --password <pw>
 //   recover intake --output <profile.json>

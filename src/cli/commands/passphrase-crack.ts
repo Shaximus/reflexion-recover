@@ -1,4 +1,5 @@
-// `recover passphrase-crack --mnemonic "<phrase>" --address <addr> --coin <btc|eth|cosmos>
+// `recover passphrase-crack (--mnemonic "<phrase>" | --mnemonic-file <path> |
+//   --mnemonic-stdin) --address <addr> --coin <btc|eth|cosmos>
 //   --profile <profile.json> [--addresses <n>] [--no-gpu]`
 //
 // OFFLINE ONLY. The mnemonic is CORRECT but carries a forgotten BIP-39
@@ -6,6 +7,10 @@
 // come from the existing profile + candidate generator, and each guess is
 // verified by PBKDF2 seed derivation + address derivation against the known
 // address until one matches.
+//
+// The mnemonic reaches the command three ways (see ../secret-input.ts): the
+// legacy --mnemonic flag (argv leaks via ps aux + shell history), a file, or
+// stdin. Exactly one source is required.
 //
 // SECURITY (guide §8.4): the input mnemonic AND the recovered passphrase are
 // secrets — terminal only via `logger.reportSecret`, never to a log file and
@@ -19,6 +24,7 @@ import { mnemonicToSeedSync } from "bip39";
 import { crackPassphrase, DEFAULT_ADDRESS_COUNT } from "../../seed-recover/passphrase-engine.js";
 import { deriveAddresses, matchesAddress, validateCoin } from "../../seed-recover/derive.js";
 import { buildContextFromCommand } from "../context.js";
+import { resolveSecretInput } from "../secret-input.js";
 
 import type { CliContext } from "../context.js";
 
@@ -182,8 +188,9 @@ export async function runPassphraseCrack(
 }
 
 /**
- * Register `recover passphrase-crack --mnemonic ... --address ... --coin ...
- * --profile <profile.json> [--addresses <n>] [--no-gpu]`.
+ * Register `recover passphrase-crack (--mnemonic ... | --mnemonic-file <path> |
+ * --mnemonic-stdin) --address ... --coin ... --profile <profile.json>
+ * [--addresses <n>] [--no-gpu]`.
  */
 export function registerPassphraseCrack(program: Command): void {
   program
@@ -191,7 +198,18 @@ export function registerPassphraseCrack(program: Command): void {
     .description(
       "Recover a forgotten BIP-39 passphrase (25th word) from candidates in a profile, verified against a known address"
     )
-    .requiredOption("--mnemonic <phrase>", 'the correct BIP-39 mnemonic (e.g. "fortune balcony kiss bottom dream obey repair legal actress hurdle offer dry")')
+    .option(
+      "--mnemonic <phrase>",
+      'the correct BIP-39 mnemonic (secret; never printed), e.g. "fortune balcony kiss bottom dream obey repair legal actress hurdle offer dry". NOTE: argv is visible in ps aux and lands in shell history — prefer --mnemonic-file or --mnemonic-stdin'
+    )
+    .option(
+      "--mnemonic-file <path>",
+      "read the mnemonic from a file instead of argv (recommended; chmod 600 so only your user can read it; trailing whitespace is trimmed)"
+    )
+    .option(
+      "--mnemonic-stdin",
+      "read the mnemonic from stdin instead of argv (e.g. printf '%s' \"...\" | recover passphrase-crack --mnemonic-stdin; trailing whitespace is trimmed)"
+    )
     .requiredOption("--address <addr>", "known address derived from mnemonic + passphrase (the oracle)")
     .requiredOption("--coin <coin>", "chain to derive: btc | eth | cosmos")
     .requiredOption("--profile <profile.json>", "password profile JSON feeding the candidate generator")
@@ -205,17 +223,31 @@ export function registerPassphraseCrack(program: Command): void {
     )
     .action((opts: Record<string, unknown>, command: Command) => {
       const ctx = buildContextFromCommand(command);
-      void runPassphraseCrack({
-        mnemonic: String(opts.mnemonic),
+      const secret = resolveSecretInput({
+        command: "passphrase-crack",
+        name: "mnemonic",
+        direct: typeof opts.mnemonic === "string" ? opts.mnemonic : undefined,
+        file: typeof opts.mnemonicFile === "string" ? opts.mnemonicFile : undefined,
+        stdin: opts.mnemonicStdin === true,
+      });
+      if (!secret.ok) {
+        ctx.logger.error(secret.error);
+        process.exitCode = 1;
+        return;
+      }
+      return runPassphraseCrack({
+        mnemonic: secret.value,
         address: String(opts.address),
         coin: String(opts.coin),
         profile: String(opts.profile),
         addresses: opts.addresses !== undefined ? Number(opts.addresses) : undefined,
         gpu: opts.gpu !== false,
         ctx,
-      }).catch((err: Error) => {
-        ctx.logger.error(`passphrase-crack: ${err.message}`);
-        process.exitCode = 1;
-      });
+      })
+        .then(() => undefined)
+        .catch((err: Error) => {
+          ctx.logger.error(`passphrase-crack: ${err.message}`);
+          process.exitCode = 1;
+        });
     });
 }
