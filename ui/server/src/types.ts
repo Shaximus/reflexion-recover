@@ -1,0 +1,59 @@
+export type JobStatus =
+  | "queued" | "running" | "found" | "not-found" | "failed" | "cancelled" | "interrupted";
+
+export interface JobProgress {
+  examined?: number;
+  valid?: number;
+  verified?: number;
+  elapsedMs?: number;
+}
+
+export interface JobResultSummary {
+  found: boolean;
+  candidatesTested?: number;
+  elapsedMs?: number;
+  addresses?: string[];
+  note?: string;
+}
+
+export interface JobRecord {
+  jobId: string;
+  capability: string;
+  status: JobStatus;
+  params: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+  progress?: JobProgress;
+  result?: JobResultSummary;
+  error?: string;
+  secretAvailable: boolean;
+}
+
+export interface JobContext {
+  jobId: string;
+  sessionDir: string;
+  emitProgress(p: JobProgress): void;
+  emitResult(s: JobResultSummary): void;
+  shouldCancel(): boolean;
+  signalCancel(): void;
+}
+
+export interface JobOutcome {
+  status: "found" | "not-found" | "failed" | "cancelled";
+  summary: JobResultSummary;
+  secret?: { name: string; value: string };
+  error?: string;
+}
+
+export interface JobRunner {
+  capability: string;
+  run(ctx: JobContext): Promise<JobOutcome>;
+}
+
+export interface UiConfig {
+  port: number;
+  host: string;
+  sessionDir: string;
+  allowedRoots: string[];
+  token?: string;
+}

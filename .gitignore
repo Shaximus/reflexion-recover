@@ -12,3 +12,6 @@ secrets/
 *.mnemonic
 decrypted_wallet.json
 decrypted_wallet.txt
+.ui-session/
+ui/client/dist/
+ui/server/dist/

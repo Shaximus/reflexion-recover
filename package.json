@@ -14,7 +14,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "benchmark": "tsx scripts/benchmark.ts",
-    "gen-fixture": "tsx scripts/generate-test-vault.ts"
+    "gen-fixture": "tsx scripts/generate-test-vault.ts",
+    "ui:typecheck": "tsc -p ui/server --noEmit",
+    "ui:test": "vitest run --config ui/vitest.config.ts",
+    "ui:build": "tsup --config ui/server/tsup.config.ts",
+    "ui:start": "node ui/server/dist/ui-server.js",
+    "ui:dev:server": "tsx ui/server/src/index.ts"
   },
   "engines": {
     "node": ">=20"
@@ -38,11 +43,14 @@
     "tiny-secp256k1": "^2.2.5"
   },
   "devDependencies": {
+    "@hono/node-server": "^1.19.19",
     "@types/better-sqlite3": "^7.6.11",
     "@types/node": "^22.0.0",
+    "hono": "^4.13.27",
     "tsup": "^8.0.0",
     "tsx": "^4.19.0",
     "typescript": "^5.4.0",
-    "vitest": "^2.0.0"
+    "vitest": "^2.0.0",
+    "zod": "^3.25.76"
   }
 }
