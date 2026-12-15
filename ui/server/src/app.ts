@@ -6,6 +6,7 @@ import { healthRoutes } from "./routes/health.js";
 import { fsRoutes } from "./routes/fs.js";
 import { jobsRoutes } from "./routes/jobs.js";
 import { secretsRoutes } from "./routes/secrets.js";
+import { intakeRoutes } from "./routes/intake.js";
 import type { JobService } from "./jobs/runner.js";
 import type { SseBroadcaster } from "./jobs/broadcaster.js";
 import type { SecretVault } from "./secrets/vault.js";
@@ -23,6 +24,7 @@ export function createApp(cfg: UiConfig, deps: AppDeps, startedAtMs: number = Da
   app.route("/", jobsRoutes(deps.jobsService, deps.broadcaster, cfg));
   app.route("/", secretsRoutes(deps.jobsService, deps.vault));
   app.route("/", fsRoutes(cfg));
+  app.route("/", intakeRoutes(cfg));
 
   // Static client (production): serve the built SPA when present; index.html
   // fallback for non-/api GETs (SPA deep links).
