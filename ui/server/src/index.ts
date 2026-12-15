@@ -1,4 +1,5 @@
 import { serve } from "@hono/node-server";
+import { isLoopback } from "./auth.js";
 import { loadConfig } from "./config.js";
 import { createApp } from "./app.js";
 import { JobRegistry } from "./jobs/registry.js";
@@ -15,6 +16,9 @@ import { artifactsRunner } from "./adapters/artifacts.js";
 import { forensicsRunner } from "./adapters/forensics.js";
 
 const cfg = loadConfig();
+if (!isLoopback(cfg.host) && !cfg.token) {
+  console.warn(`ui: bound to non-loopback host ${cfg.host} — exposed without auth, set UI_TOKEN/--token`);
+}
 const registry = new JobRegistry(cfg.sessionDir);
 registry.markInterruptedOnBoot();
 const broadcaster = new SseBroadcaster();

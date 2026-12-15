@@ -22,9 +22,61 @@ export interface JobDTO {
   progress?: JobProgressDTO; result?: JobResultDTO; error?: string; secretAvailable: boolean;
 }
 
+// --- M4 T2: token auth client ---
+// Session-scoped token store. sessionStorage (not localStorage): the token is
+// NOT a recovered secret — it is cleared when the browser tab closes.
+const TOKEN_KEY = "ui-token";
+
+let authToken: string | null = null;
+
+/** The stored token, lazily read from sessionStorage on first use. */
+export function storedToken(): string | null {
+  if (authToken === null && typeof sessionStorage !== "undefined") {
+    authToken = sessionStorage.getItem(TOKEN_KEY);
+  }
+  return authToken;
+}
+
+export function setToken(token: string): void {
+  authToken = token;
+  if (typeof sessionStorage !== "undefined") sessionStorage.setItem(TOKEN_KEY, token);
+}
+
+/**
+ * Boot-time capture: if the URL carries ?token=<t> (non-empty), store it and
+ * strip the parameter from the address bar (history.replaceState) so it does
+ * not linger in history or shared links. Called from main.tsx before render.
+ */
+export function initTokenFromUrl(): void {
+  if (typeof window === "undefined") return;
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get("token");
+  if (token === null || token === "") return;
+  setToken(token);
+  params.delete("token");
+  const qs = params.toString();
+  window.history.replaceState(null, "", window.location.pathname + (qs !== "" ? `?${qs}` : "") + window.location.hash);
+}
+
+/** Authorization header for fetch calls when a token is stored. */
+export function authHeaders(base: Record<string, string> = {}): Record<string, string> {
+  const token = storedToken();
+  return token !== null ? { ...base, Authorization: `Bearer ${token}` } : base;
+}
+
+// 401 gate: App subscribes and renders TokenGate; listeners fire on any 401.
+type UnauthorizedListener = () => void;
+const unauthorizedListeners = new Set<UnauthorizedListener>();
+
+export function onUnauthorized(fn: UnauthorizedListener): () => void {
+  unauthorizedListeners.add(fn);
+  return () => { unauthorizedListeners.delete(fn); };
+}
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, { ...init, headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) } });
+  const res = await fetch(path, { ...init, headers: { "Content-Type": "application/json", ...authHeaders(init?.headers as Record<string, string> | undefined) } });
   const body = await res.json().catch(() => ({}));
+  if (res.status === 401) for (const fn of unauthorizedListeners) fn();
   if (!res.ok) throw new Error((body as { error?: { message?: string } }).error?.message ?? `HTTP ${res.status}`);
   return body as T;
 }

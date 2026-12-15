@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Hono } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
+import { authMiddleware } from "./auth.js";
 import { healthRoutes } from "./routes/health.js";
 import { fsRoutes } from "./routes/fs.js";
 import { jobsRoutes } from "./routes/jobs.js";
@@ -21,6 +22,10 @@ export interface AppDeps {
 
 export function createApp(cfg: UiConfig, deps: AppDeps, startedAtMs: number = Date.now()): Hono {
   const app = new Hono();
+  // Non-loopback + token configured → gate everything but /api/health; null
+  // (loopback or no token) mounts nothing, keeping that path byte-identical.
+  const auth = authMiddleware(cfg);
+  if (auth !== null) app.use("*", auth);
   app.route("/", healthRoutes(cfg, deps.jobsService, startedAtMs));
   app.route("/", jobsRoutes(deps.jobsService, deps.broadcaster, cfg));
   app.route("/", secretsRoutes(deps.jobsService, deps.vault));

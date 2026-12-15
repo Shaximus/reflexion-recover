@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { JobDTO, JobProgressDTO, JobResultDTO } from "./client";
+import { authHeaders, storedToken } from "./client";
 
 export interface JobLive {
   progress?: JobProgressDTO;
@@ -13,7 +14,13 @@ export function useJobEvents(jobId: string | null, onDone?: (job: JobDTO) => voi
   const esRef = useRef<EventSource | null>(null);
   useEffect(() => {
     if (jobId === null) return;
-    const es = new EventSource(`/api/jobs/${jobId}/events`);
+    // EventSource cannot set request headers, so a stored token rides the
+    // ?token= query form the server middleware also accepts (ungated when
+    // the server is loopback or tokenless — the extra param is then ignored).
+    const url = new URL(`/api/jobs/${jobId}/events`, window.location.origin);
+    const token = storedToken();
+    if (token !== null) url.searchParams.set("token", token);
+    const es = new EventSource(url.toString());
     esRef.current = es;
     setLive((s) => ({ ...s, connected: true }));
     es.addEventListener("progress", (e) => setLive((s) => ({ ...s, progress: JSON.parse((e as MessageEvent).data) })));
@@ -22,7 +29,7 @@ export function useJobEvents(jobId: string | null, onDone?: (job: JobDTO) => voi
       const data = JSON.parse((e as MessageEvent).data) as { jobId: string; status: string };
       setLive((s) => ({ ...s, status: data.status }));
       es.close();
-      const job = await fetch(`/api/jobs/${data.jobId}`).then((r) => r.json()) as { job: JobDTO };
+      const job = await fetch(`/api/jobs/${data.jobId}`, { headers: authHeaders() }).then((r) => r.json()) as { job: JobDTO };
       onDone?.(job.job);
     });
     es.onerror = () => setLive((s) => ({ ...s, connected: false }));

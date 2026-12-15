@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { getManifest } from "./api/client";
+import { getManifest, onUnauthorized } from "./api/client";
 import type { ManifestCommandDTO } from "./api/client";
+import { TokenGate } from "./components/TokenGate";
 import { DashboardPage } from "./pages/DashboardPage";
 import { JobsPage } from "./pages/JobsPage";
 import { IntakePage } from "./pages/IntakePage";
@@ -32,6 +33,9 @@ export default function App() {
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [commands, setCommands] = useState<ManifestCommandDTO[]>([]);
   const [manifestFailed, setManifestFailed] = useState(false);
+  // M4 T2: a 401 from any api<T> call swaps the shell for the TokenGate.
+  const [gated, setGated] = useState(false);
+  useEffect(() => onUnauthorized(() => setGated(true)), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,6 +97,10 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-neutral-950 text-slate-100">
+      {gated ? (
+        <TokenGate />
+      ) : (
+      <>
       <header className="border-b border-neutral-800 px-4 py-3 font-semibold">
         reflexion-recover — operator UI
       </header>
@@ -111,6 +119,8 @@ export default function App() {
         </aside>
         <main className="flex-1 min-w-0">{renderView()}</main>
       </div>
+      </>
+      )}
     </div>
   );
 }
