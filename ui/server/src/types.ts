@@ -93,4 +93,6 @@ export interface UiConfig {
   allowedRoots: string[];
   token?: string;
   clientDir: string;
+  /** Wall-clock budget for a sync command before a 504 (env SYNC_TIMEOUT_MS; default 30000). */
+  syncTimeoutMs?: number;
 }

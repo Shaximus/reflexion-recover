@@ -9,6 +9,7 @@ import { JobRegistry } from "../jobs/registry.js";
 import { SseBroadcaster } from "../jobs/broadcaster.js";
 import { JobService } from "../jobs/runner.js";
 import { SecretVault } from "../secrets/vault.js";
+import type { UiConfig } from "../types.js";
 
 const here = fileURLToPath(import.meta.url);
 // here = <root>/ui/server/src/routes/sync.test.ts ; fixtures live in <root>/tests/fixtures
@@ -22,10 +23,11 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "ui-syncrt-"));
 });
 
-function compose() {
+function compose(overrides: Partial<UiConfig> = {}) {
   const cfg = loadConfig({
     sessionDir: mkdtempSync(join(tmpdir(), "ui-sync-sess-")),
     allowedRoots: [FIXTURES, root],
+    ...overrides,
   });
   const registry = new JobRegistry(cfg.sessionDir);
   const broadcaster = new SseBroadcaster();
@@ -159,5 +161,27 @@ describe("POST /api/sync/path-scan", () => {
     expect(missing.status).toBe(400);
     const badCoin = await post(app, "/api/sync/path-scan", { mnemonic: ORACLE_MNEMONIC, coin: "doge" });
     expect(badCoin.status).toBe(400);
+  });
+});
+
+describe("sync timeouts (504)", () => {
+  // ROUTE-LEVEL TIMEOUT TEST — why report/pdf: the report command's
+  // md-to-pdf render spawns a child process and AWAITS it, so the event loop
+  // stays FREE for the ~200ms render (probed: a 1ms timer fires DURING the
+  // run). A 1ms configured timeout therefore reliably wins the race. The
+  // controller-suggested path-scan d20+all (~740ms) does NOT work: its
+  // derivation is fully synchronous, blocking the loop so the timer cannot
+  // fire mid-scan — by completion the result is already available (200).
+  // All other sync tests here run on the default 30s, which never fires.
+  it("returns 504 {code:timeout} when the command exceeds syncTimeoutMs", async () => {
+    const { app } = compose({ syncTimeoutMs: 1 });
+    const res = await post(app, "/api/sync/report", {
+      sessionDir: join(root, "timeout-session"),
+      format: "pdf",
+    });
+    expect(res.status).toBe(504);
+    const body = (await res.json()) as { error: { code: string; message: string } };
+    expect(body.error.code).toBe("timeout");
+    expect(body.error.message).toBe("command exceeded 1ms");
   });
 });
