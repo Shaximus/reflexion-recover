@@ -2,6 +2,11 @@
 //
 // OFFLINE ONLY: no network access; every address is derived locally.
 //
+// Round-1 review fix adds case 6: BTC derivation (deriveBtc) pinned against
+// the PUBLISHED BIP-84 test vector — the asserted addresses come from the
+// bitcoin/bips spec, not from local derivation. See the comment above the
+// test for the vector source and the seed-pairing proof.
+//
 // Fixture values were derived LOCALLY and verified before hardcoding:
 //   - ORACLE_COSMOS: the oracle mnemonic through the exact Slip10 + bech32
 //     pipeline the Keplr plugin uses. The pipeline itself is cross-checked in
@@ -15,13 +20,14 @@
 // all that is needed (it is a valid BIP-39 phrase with its own checksum).
 
 import { describe, it, expect } from "vitest";
-import { validateMnemonic } from "bip39";
+import { mnemonicToSeedSync, validateMnemonic } from "bip39";
 
 import {
   recoverSeed,
   generateSeedCandidates,
   englishWordlist,
 } from "../../src/seed-recover/engine.js";
+import { deriveAddresses } from "../../src/seed-recover/derive.js";
 
 const ORACLE_MNEMONIC =
   "fortune balcony kiss bottom dream obey repair legal actress hurdle offer dry";
@@ -38,6 +44,8 @@ const ETH_FIXTURE_MNEMONIC =
 
 /** abandon×11 about -> m/44'/60'/0'/0/0 (ethers v6 HDNodeWallet, derived locally). */
 const ETH_FIXTURE_ADDRESS = "0x9858EfFD232B4033E47d90003D41EC34EcaEda94";
+
+
 
 function oracleWithWord2Unknown(): string[] {
   const words = ORACLE_MNEMONIC.split(" ");
@@ -145,4 +153,39 @@ describe("seed-recover — brief A4 test cases", () => {
     // The full search space was still examined before giving up.
     expect(result.candidatesTested).toBe(2048);
   }, 60_000);
+});
+
+describe("seed-recover — BTC derivation pinned against the published BIP-84 vector (round-1 fix)", () => {
+  it("6. derives the BIP-84 native-segwit addresses matching the published vector", () => {
+    // Independent anchor — BIP-84 official test vectors, fetched 2026-12-15
+    // from https://github.com/bitcoin/bips/blob/master/bip-0084.mediawiki
+    // (account 0):
+    //   m/84'/0'/0'/0/0 -> bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu
+    //     (the spec also publishes this address's pubkey,
+    //      0330d54fd0dd420a6e5f8d3624f5f3482cae350f79d5f0753bf5beef9c2d91af3c)
+    //   m/84'/0'/0'/0/1 -> bc1qnjg0jd8228aq7egyzacy8cys3knf9xvrerkf9g
+    //
+    // Vector input: the spec's vector section lists mnemonic "abandon×11
+    // about" with NO passphrase; per BIP-39 the default is the empty string.
+    // Pairing proof (checked when writing this test): the empty-passphrase
+    // seed (5eb00bbd...e38e4) derives the spec's published pubkey byte-for-
+    // byte and both published addresses. The TREZOR-passphrase seed from the
+    // BIP-39 reference vectors (c55257c3...463b04) and the BIP-32 seed
+    // 000102...0e0f are DIFFERENT seeds with different addresses — they do
+    // not match this vector.
+    //
+    // Nothing asserted here is derived locally first: the expected addresses
+    // come from the published spec, so a systematically wrong deriveBtc()
+    // (wrong network object, broken BIP-32 backend) fails this pin.
+    const seed = mnemonicToSeedSync(ETH_FIXTURE_MNEMONIC); // same canonical phrase, no passphrase
+    const addrs = deriveAddresses(seed, "btc", 2);
+
+    const first = addrs.find((a) => a.path === "m/84'/0'/0'/0/0");
+    const second = addrs.find((a) => a.path === "m/84'/0'/0'/0/1");
+
+    expect(first?.format).toBe("native-segwit");
+    expect(first?.address).toBe("bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu");
+    expect(second?.format).toBe("native-segwit");
+    expect(second?.address).toBe("bc1qnjg0jd8228aq7egyzacy8cys3knf9xvrerkf9g");
+  });
 });
