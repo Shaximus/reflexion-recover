@@ -28,6 +28,7 @@ import type {
   WalletType,
   VerifyResult,
 } from "../../types/wallet.js";
+import { formatElectrum } from "../../crack/hashcat-bridge.js";
 import { verify as verifyModern, decrypt as decryptModern } from "./kdf.js";
 import {
   parseElectrumWallet,
@@ -194,5 +195,19 @@ export class ElectrumPlugin implements WalletPlugin {
       // throw here either.
       return emptyResult(password, "electrum", { scheme: "modern" });
     }
+  }
+
+  /**
+   * GPU offload via hashcat mode 16600 (Electrum, Salt-Type 1 = the modern
+   * scheme). Returns null when the wallet is not the modern scheme or the
+   * crypto record lacks salt/mac — the caller then falls back to CPU.
+   */
+  hashcatLine(params: WalletParams): { mode: number; line: string } | null {
+    const wp = readParams(params);
+    if (!wp.salt || !wp.mac) return null;
+    return {
+      mode: 16600,
+      line: formatElectrum(wp.salt, wp.mac),
+    };
   }
 }

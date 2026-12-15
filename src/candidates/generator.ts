@@ -9,6 +9,7 @@ import type { PasswordProfile } from "../types/profile.js";
 import { extractTokenGroups, dedupe } from "./tokens.js";
 import { makeMutationRules, compoundMutations, broaderCapitalization } from "./mutations.js";
 import { twoTokenCompounds, threeTokenCompounds } from "./combinatorics.js";
+import { scoreCandidate } from "./scorer.js";
 
 // Keyboard-walk strings — standalone candidates from "broader mutations".
 const KEYBOARD_WALKS = [
@@ -67,12 +68,56 @@ function partialOk(candidate: string, partial: string | null): boolean {
 // Main generator
 // ---------------------------------------------------------------------------
 
+/** Candidates buffered before a scored, priority-ordered flush. See B4. */
+export const SCORE_CHUNK_SIZE = 10_000;
+
 /**
- * Generate candidate passwords from a profile, in priority order, lazily.
+ * Score a buffered chunk and yield it in descending score order.
+ * Ties keep pipeline order via an explicit index tiebreak (stable regardless
+ * of the engine's sort implementation), preserving checkpoint/resume
+ * determinism. Scores are computed once per candidate, not per comparison.
+ */
+function* yieldScored(chunk: string[], profile: PasswordProfile): Generator<string> {
+  const scored = chunk.map((candidate, index) => ({
+    candidate,
+    index,
+    score: scoreCandidate(candidate, profile),
+  }));
+  scored.sort((a, b) => b.score - a.score || a.index - b.index);
+  for (const entry of scored) yield entry.candidate;
+}
+
+/**
+ * Generate candidate passwords from a profile, highest-score first, lazily.
+ *
+ * Candidates are buffered in chunks of {@link SCORE_CHUNK_SIZE}, then scored
+ * (deterministic heuristic, see scorer.ts) and yielded in descending score
+ * order. The full list is never materialized: at most one chunk is buffered
+ * at a time, and the underlying pipeline is pulled on demand only.
+ *
  * Every yielded value is de-duplicated and passes the length / known-failed /
  * partial-recall constraints.
  */
 export async function* generateCandidates(
+  profile: PasswordProfile
+): CandidateGenerator {
+  let chunk: string[] = [];
+  for await (const candidate of pipelineCandidates(profile)) {
+    chunk.push(candidate);
+    if (chunk.length >= SCORE_CHUNK_SIZE) {
+      yield* yieldScored(chunk, profile);
+      chunk = [];
+    }
+  }
+  yield* yieldScored(chunk, profile);
+}
+
+/**
+ * The raw generation pipeline (blueprint phases 1-6), yielding every candidate
+ * that passes the dedup + constraint gate, in fixed pipeline order. Scored
+ * reordering happens in {@link generateCandidates}, one chunk at a time.
+ */
+async function* pipelineCandidates(
   profile: PasswordProfile
 ): CandidateGenerator {
   const seen = new Set<string>();

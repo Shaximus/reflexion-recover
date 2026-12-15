@@ -29,6 +29,7 @@ import type {
   WalletType,
   VerifyResult,
 } from "../../types/wallet.js";
+import { formatEthereumPbkdf2 } from "../../crack/hashcat-bridge.js";
 import { decrypt as gcmDecrypt, verify as gcmVerify } from "./kdf.js";
 import { parseMetaMaskVault, type MetaMaskCryptoParams } from "./vault-parser.js";
 
@@ -198,6 +199,18 @@ export class MetamaskPlugin implements WalletPlugin {
         version: vault.version,
         found: mnemonic !== null,
       },
+    };
+  }
+
+  /**
+   * GPU offload via hashcat mode 15600 (ETH-PBKDF2). The GCM auth tag (mac)
+   * is the verification vector.
+   */
+  hashcatLine(params: WalletParams): { mode: number; line: string } | null {
+    const vault = readVault(params);
+    return {
+      mode: 15600,
+      line: formatEthereumPbkdf2(vault.iterations, vault.salt, vault.cipher, vault.mac),
     };
   }
 }

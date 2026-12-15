@@ -12,6 +12,7 @@
 import { randomBytes } from "node:crypto";
 
 import { fillEstimatedCandidates } from "../candidates/estimator.js";
+import { expandYearPatterns } from "../candidates/mutations.js";
 import type { PasswordProfile } from "../types/profile.js";
 
 /** Capitalization styles the profile supports. */
@@ -136,7 +137,9 @@ export function buildProfile(
 
   // --- mutations ---
   const appended = asList(raw.appended_numbers);
-  const effectiveAppended = appended.length > 0 ? appended : years;
+  // Years fall back to appended_numbers as expanded date patterns (B1);
+  // an explicit appended_numbers answer wins, unchanged.
+  const effectiveAppended = appended.length > 0 ? appended : expandYearPatterns(years);
   const prepended = asList(raw.prepended_numbers);
 
   // --- constraints ---

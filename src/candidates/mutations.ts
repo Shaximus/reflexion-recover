@@ -37,6 +37,36 @@ export const DEFAULT_REPLACE_MAP: Record<string, string> = {
 /** Common suffixes appended to a candidate (CommonSuffix rule). */
 export const COMMON_SUFFIXES = ["!", "!!", "123", "1234", "420", "26", "2026"];
 
+/** US QWERTY keyboard adjacency — the keys neighbouring each letter. */
+const ADJACENT_KEYS: Record<string, string[]> = {
+  q: ["w", "a"],
+  w: ["q", "e", "a", "s"],
+  e: ["w", "r", "s", "d"],
+  r: ["e", "t", "d", "f"],
+  t: ["r", "y", "f", "g"],
+  y: ["t", "u", "g", "h"],
+  u: ["y", "i", "h", "j"],
+  i: ["u", "o", "j", "k"],
+  o: ["i", "p", "k", "l"],
+  p: ["o", "l"],
+  a: ["q", "w", "s", "z"],
+  s: ["a", "w", "e", "d", "z", "x"],
+  d: ["s", "e", "r", "f", "x", "c"],
+  f: ["d", "r", "t", "g", "c", "v"],
+  g: ["f", "t", "y", "h", "v", "b"],
+  h: ["g", "y", "u", "j", "b", "n"],
+  j: ["h", "u", "i", "k", "n", "m"],
+  k: ["j", "i", "o", "l", "m"],
+  l: ["k", "o", "p"],
+  z: ["a", "s", "x"],
+  x: ["z", "s", "d", "c"],
+  c: ["x", "d", "f", "v"],
+  v: ["c", "f", "g", "b"],
+  b: ["v", "g", "h", "n"],
+  n: ["b", "h", "j", "m"],
+  m: ["n", "j", "k"],
+};
+
 // ---------------------------------------------------------------------------
 // Effective-config helpers
 // ---------------------------------------------------------------------------
@@ -138,10 +168,10 @@ export function broaderCapitalization(token: string): string[] {
 }
 
 // ---------------------------------------------------------------------------
-// The 10 mutation rules
+// The 11 mutation rules
 // ---------------------------------------------------------------------------
 
-/** Build the 10 mutation rules, closed over the profile's mutation preferences. */
+/** Build the 11 mutation rules, closed over the profile's mutation preferences. */
 export function makeMutationRules(profile: PasswordProfile): MutationRule[] {
   const leetMap = effectiveLeetMap(profile);
   const delimiters = effectiveDelimiters(profile);
@@ -234,7 +264,29 @@ export function makeMutationRules(profile: PasswordProfile): MutationRule[] {
     apply: (token) => COMMON_SUFFIXES.map((s) => token + s),
   };
 
-  // 10. CharReplace — configurable char-to-char replacement (default: reverse-leet).
+  // 10. KeyboardProximity — substitute one character with an adjacent key.
+  //     Models a typo when the password was originally SET.
+  const keyboardProximity: MutationRule = {
+    name: "keyboard_proximity",
+    apply: (token) => {
+      const out: string[] = [];
+      const lower = token.toLowerCase();
+      for (let i = 0; i < lower.length && out.length < 64; i++) {
+        const ch = lower[i];
+        const adj = ADJACENT_KEYS[ch ?? ""];
+        if (!adj) continue;
+        for (const replacement of adj) {
+          const variant = token.slice(0, i) +
+            (token[i] === token[i]?.toUpperCase() ? replacement.toUpperCase() : replacement) +
+            token.slice(i + 1);
+          out.push(variant);
+        }
+      }
+      return out;
+    },
+  };
+
+  // 11. CharReplace — configurable char-to-char replacement (default: reverse-leet).
   const charReplace: MutationRule = {
     name: "char_replace",
     apply: (token) => {
@@ -257,6 +309,7 @@ export function makeMutationRules(profile: PasswordProfile): MutationRule[] {
     doubleChar,
     truncateRight,
     commonSuffix,
+    keyboardProximity,
     charReplace,
   ];
 }
@@ -272,4 +325,40 @@ export function compoundMutations(base: string, profile: PasswordProfile): strin
   for (const n of profile.mutations.prepended_numbers) out.push(n + base);
   for (const s of COMMON_SUFFIXES) out.push(base + s);
   return out;
+}
+
+/**
+ * Expand a set of year strings into common date-format patterns. A valid
+ * 4-digit year "2022" yields: the year and 2-char "22"; MM+YYYY and MM+YY
+ * for all 12 months; DD+MM+YYYY and DD+MM+YY for DD ∈ {"01", "15"}.
+ * Non-4-digit input passes through unchanged.
+ */
+export function expandYearPatterns(years: string[]): string[] {
+  const out: string[] = [];
+  for (const year of years) {
+    if (!/^\d{4}$/.test(year)) {
+      out.push(year);
+      continue;
+    }
+    const y = year; // "2022"
+    const yy = year.slice(2); // "22"
+    out.push(y, yy);
+
+    // MM + YYYY and MM + YY
+    for (let m = 1; m <= 12; m++) {
+      const mm = String(m).padStart(2, "0");
+      out.push(mm + y); // "012022"
+      out.push(mm + yy); // "0122"
+    }
+
+    // DD + MM + YYYY (just the 1st and 15th — don't explode the space)
+    for (const dd of ["01", "15"]) {
+      for (let m = 1; m <= 12; m++) {
+        const mm = String(m).padStart(2, "0");
+        out.push(dd + mm + y); // "01012022"
+        out.push(dd + mm + yy); // "010122"
+      }
+    }
+  }
+  return dedupe(out);
 }

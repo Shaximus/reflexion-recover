@@ -24,6 +24,15 @@ import { writeFileSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+export function hashcatEnv(): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  const cudaLib = "/home/shax/Apps/cuda13-compat/lib64";
+  env.LD_LIBRARY_PATH = env.LD_LIBRARY_PATH
+    ? `${cudaLib}:${env.LD_LIBRARY_PATH}`
+    : cudaLib;
+  return env;
+}
+
 /** hashcat `-m` modes this bridge is expected to support (documented above). */
 export const HASHCAT_MODES = {
   /** Bitcoin / Litecoin wallet.dat (Bitcoin Core mkey). */
@@ -54,6 +63,7 @@ export function isHashcatAvailable(): boolean {
       timeout: 5000,
       stdio: "ignore",
       windowsHide: true,
+      env: hashcatEnv(),
     });
     if (!r.error && r.status === 0) return true;
   } catch {
@@ -80,6 +90,7 @@ function runWithTimeout(
     try {
       proc = spawn(cmd, args, {
         stdio: ["ignore", "pipe", "pipe"],
+        env: hashcatEnv(),
         windowsHide: true,
       });
     } catch {
@@ -135,20 +146,110 @@ function parseCrack(stdout: string, candidates: string[]): string | null {
 }
 
 /**
+ * Format a PBKDF2-HMAC-SHA256 hash line for hashcat mode 10900.
+ * The "hash" here is the MAC or verification vector the wallet stores.
+ *
+ * @param iterations  PBKDF2 iteration count (e.g. 4000 for Keplr, 600000 for MetaMask)
+ * @param salt        the PBKDF2 salt bytes
+ * @param hash        the stored MAC / verification hash bytes
+ */
+export function formatPbkdf2Sha256(iterations: number, salt: Buffer, hash: Buffer): string {
+  return `sha256:${iterations}:${salt.toString("base64")}:${hash.toString("base64")}`;
+}
+
+/**
+ * Format an Ethereum/MetaMask wallet hash line for hashcat mode 15600.
+ *
+ * @param iterations  PBKDF2 iteration count
+ * @param salt        the PBKDF2 salt bytes
+ * @param cipher      the AES-GCM ciphertext bytes (must be 32 bytes = 64 hex chars)
+ * @param mac         the GCM auth tag bytes (16 bytes = 32 hex chars)
+ */
+export function formatEthereumPbkdf2(
+  iterations: number,
+  salt: Buffer,
+  cipher: Buffer,
+  mac: Buffer
+): string {
+  return `$ethereum$p*${iterations}*${salt.toString("hex")}*${cipher.toString("hex")}*${mac.toString("hex")}`;
+}
+
+/**
+ * Format a Bitcoin Core wallet.dat hash line for hashcat mode 11300.
+ *
+ * The format is documented in hashcat's module_11300.c. The fields are:
+ *   $bitcoin$<cry_master_len>$<cry_master_hex>$<cry_salt_len>$<cry_salt_hex>
+ *   $<cry_rounds>$<ckey_len>$<ckey_hex>$<public_key_len>$<public_key_hex>
+ *
+ * @param encryptionKey   the encrypted master key bytes (strEncryptionKey)
+ * @param encryptionSalt  the encryption salt bytes (strEncryptionSalt)
+ * @param iterations      the PBKDF2 iteration count (nDeriveIterations)
+ * @param ckey            an encrypted ckey ciphertext (for verification)
+ * @param publicKey       the corresponding public key (for verification)
+ */
+export function formatBitcoinCore(
+  encryptionKey: Buffer,
+  encryptionSalt: Buffer,
+  iterations: number,
+  ckey: Buffer,
+  publicKey: Buffer
+): string {
+  const ek = encryptionKey.toString("hex");
+  const es = encryptionSalt.toString("hex");
+  const ck = ckey.toString("hex");
+  const pk = publicKey.toString("hex");
+  return `$bitcoin$${ek.length}$${ek}$${es.length}$${es}$${iterations}$${ck.length}$${ck}$${pk.length}$${pk}`;
+}
+
+/**
+ * Format an Electrum wallet hash line for hashcat mode 16600 (Salt-Type 1, modern).
+ *
+ * @param salt    the PBKDF2 salt (hex-encoded in the hash line)
+ * @param mac     the stored HMAC-SHA256 mac (hex-encoded in the hash line)
+ */
+export function formatElectrum(salt: Buffer, mac: Buffer): string {
+  return `$electrum$1*${salt.toString("hex")}*${mac.toString("hex")}`;
+}
+
+/**
+ * Format a raw scrypt hash line for hashcat mode 8900.
+ * Used as a pre-filter for BIP-38: hashcat tests scrypt derivation speed,
+ * and matches must be re-verified by the plugin's full AES+addresshash check.
+ *
+ * @param N      scrypt cost parameter
+ * @param r      scrypt block size
+ * @param p      scrypt parallelization
+ * @param salt   the scrypt salt (addresshash for BIP-38)
+ * @param hash   the first 32 bytes of the expected scrypt output (derivedhalf2)
+ */
+export function formatScrypt(
+  N: number,
+  r: number,
+  p: number,
+  salt: Buffer,
+  hash: Buffer
+): string {
+  return `SCRYPT:${N}:${r}:${p}:${salt.toString("base64")}:${hash.toString("base64")}`;
+}
+
+/**
  * Offload a batch of candidate passwords to a local `hashcat` instance.
  *
  * @param mode       hashcat `-m` mode (e.g. 11700 for raw scrypt / BIP-38).
- * @param salt       the wallet salt bytes (used to construct the hash input).
+ * @param hashLine   the pre-formatted hash line (mode-specific; produced by a
+ *                   plugin's hashcatLine() and the format* helpers above).
  * @param candidates the candidate passwords to test (written to a temp wordlist).
  * @returns          the matching password, or null if none matched / hashcat
  *                   is unavailable / on any error or timeout.
  *
  * GUARANTEED: never throws. Returns null (CPU fallback) when hashcat is
  * unavailable, when there are no candidates, or on any subprocess error.
+ * A null result does NOT prove the password is absent from the list — the
+ * caller must still verify candidates on the CPU path.
  */
 export async function runHashcat(
   mode: number,
-  salt: Buffer,
+  hashLine: string,
   candidates: string[],
   timeoutMs: number = DEFAULT_TIMEOUT_MS
 ): Promise<string | null> {
@@ -158,23 +259,30 @@ export async function runHashcat(
     // Guard 2: nothing to test.
     if (candidates.length === 0) return null;
 
-    // Write the candidates to a temp wordlist (cleaned up in a finally block).
+    // Write the candidates to a temp wordlist and the hash line to a temp hash
+    // file. The wordlist contains candidate passwords (secrets), so both files
+    // are deleted in the finally block — secrets never persist on disk.
     const file = join(
       tmpdir(),
       `reflexion-hashcat-${process.pid}-${Date.now()}.txt`
     );
+    const hashFile = join(
+      tmpdir(),
+      `reflexion-hashcat-hash-${process.pid}-${Date.now()}.txt`
+    );
     writeFileSync(file, candidates.join("\n") + "\n", "utf8");
+    writeFileSync(hashFile, hashLine + "\n", "utf8");
 
     try {
-      // Build the invocation: hashcat -m <mode> --quiet -a 0 <wordlist> <hash>.
-      // `--quiet` suppresses the banner/progress; a crack is still printed as
-      // "<hash>:<password>". We pass the salt hex as the hash input; the exact
-      // per-mode hash format is mode-specific, so this is a best-effort offload
-      // whose result the caller must confirm with the plugin's verify().
-      const hashInput = salt.toString("hex");
+      // Build the invocation: hashcat -m <mode> --quiet --potfile-disable
+      // -a 0 <hashfile> <wordlist>. `--quiet` suppresses the banner/progress;
+      // a crack is still printed as "<hash>:<password>". `--potfile-disable`
+      // stops hashcat caching results across runs (the engine owns its own
+      // checkpoint management). Any result the caller gets must still be
+      // confirmed with the plugin's verify().
       const r = await runWithTimeout(
         "hashcat",
-        ["-m", String(mode), "--quiet", "-a", "0", file, hashInput],
+        ["-m", String(mode), "--quiet", "--potfile-disable", "-a", "0", hashFile, file],
         timeoutMs
       );
       if (!r) return null; // timed out / spawn error
@@ -182,6 +290,11 @@ export async function runHashcat(
     } finally {
       try {
         unlinkSync(file);
+      } catch {
+        // best-effort cleanup
+      }
+      try {
+        unlinkSync(hashFile);
       } catch {
         // best-effort cleanup
       }

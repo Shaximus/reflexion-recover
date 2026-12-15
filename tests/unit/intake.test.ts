@@ -58,6 +58,23 @@ describe("buildProfile (deterministic)", () => {
     expect(p.mutations.prepended_numbers).toContain("9");
   });
 
+  it("expands interview years into appended_numbers date patterns", () => {
+    const p = buildProfile({ years: "2022" });
+    expect(p.mutations.appended_numbers).toContain("2022");
+    expect(p.mutations.appended_numbers).toContain("22");
+    expect(p.mutations.appended_numbers).toContain("012022"); // MM+YYYY
+    expect(p.mutations.appended_numbers).toContain("01012022"); // DD+MM+YYYY
+    // 2 + 12*2 + 2*12*2 = 74 patterns
+    expect(p.mutations.appended_numbers).toHaveLength(74);
+    // years only feed the appended_numbers fallback; prepended stays empty
+    expect(p.mutations.prepended_numbers).toEqual([]);
+  });
+
+  it("keeps an explicit appended_numbers answer (years are not expanded into mutations)", () => {
+    const p = buildProfile({ years: "2022", appended_numbers: "26" });
+    expect(p.mutations.appended_numbers).toEqual(["26"]);
+  });
+
   it("sets constraints correctly", () => {
     const p = buildProfile(KNOWN_RAW);
     expect(p.constraints.min_length).toBe(8);

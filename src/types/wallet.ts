@@ -82,6 +82,13 @@ export interface WalletPlugin {
    * @param params   parameters from parse()
    */
   decrypt(password: string, params: WalletParams): DecryptionResult;
+
+  /**
+   * Extract a hashcat-formatted hash line from the wallet parameters.
+   * Returns null if this wallet type has no hashcat mode or the params
+   * are insufficient for GPU offload.
+   */
+  hashcatLine?(params: WalletParams): { mode: number; line: string } | null;
 }
 
 /** Input to parse(): either raw bytes (file) or a path (for LevelDB dirs / block carving). */

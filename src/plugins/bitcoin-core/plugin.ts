@@ -150,4 +150,16 @@ export class BitcoinCorePlugin implements WalletPlugin {
       raw,
     };
   }
+
+  /**
+   * GPU offload (hashcat mode 11300) is NOT available for this plugin:
+   * formatBitcoinCore() needs the mkey (encryptionKey, encryptionSalt,
+   * iterations — all present) plus a ckey AND the ckey's public key for
+   * verification. The parsed wallet shape (MkeyRecord / CkeyRecord) carries no
+   * public key — pubkeys are only derived during decrypt() — so all five
+   * arguments cannot be supplied and this returns null (CPU-only fallback).
+   */
+  hashcatLine(_params: WalletParams): { mode: number; line: string } | null {
+    return null;
+  }
 }

@@ -21,7 +21,8 @@ import type {
   WalletType,
   VerifyResult,
 } from "../../types/wallet.js";
-import { decryptKeplr, verifyMac } from "./kdf.js";
+import { formatPbkdf2Sha256 } from "../../crack/hashcat-bridge.js";
+import { decryptKeplr, KEPLR_PBKDF2_ITERATIONS, verifyMac } from "./kdf.js";
 import { parseKeplrVault, type KeplrKeyRing, type KeplrVaultParams } from "./vault-parser.js";
 
 /** The default BIP-44 Cosmos (coin type 118) derivation path. */
@@ -151,6 +152,24 @@ export class KeplrPlugin implements WalletPlugin {
       xprv: null,
       addresses,
       raw,
+    };
+  }
+
+  /**
+   * GPU offload via hashcat mode 10900 (PBKDF2-HMAC-SHA256). The verification
+   * vector is the stored userPasswordMac.
+   */
+  hashcatLine(params: WalletParams): { mode: number; line: string } | null {
+    const vault = readVault(params);
+    // Keplr uses PBKDF2-HMAC-SHA256, 4000 iterations.
+    // The verification vector is the userPasswordMac.
+    return {
+      mode: 10900,
+      line: formatPbkdf2Sha256(
+        KEPLR_PBKDF2_ITERATIONS,
+        vault.userPasswordSalt,
+        vault.userPasswordMac
+      ),
     };
   }
 }

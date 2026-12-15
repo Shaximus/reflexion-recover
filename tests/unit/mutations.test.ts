@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { MutationRule } from "../../src/types/candidate.js";
-import { makeMutationRules, DEFAULT_LEET_MAP, DEFAULT_REPLACE_MAP, COMMON_SUFFIXES } from "../../src/candidates/mutations.js";
+import { makeMutationRules, DEFAULT_LEET_MAP, DEFAULT_REPLACE_MAP, COMMON_SUFFIXES, expandYearPatterns } from "../../src/candidates/mutations.js";
 import { makeProfile } from "./profile-factory.js";
 
 // A profile that exercises every rule with non-empty config.
@@ -20,7 +20,7 @@ function rule(name: string): MutationRule {
   return r;
 }
 
-describe("the 10 mutation rules", () => {
+describe("the mutation rules", () => {
   it("1. LeetSpeak('Vegeta') includes the partial 'V3g3ta' and the full leet", () => {
     expect(profile.mutations.leet_map).toEqual({}); // default map is in effect
     const out = rule("leet_speak").apply("Vegeta");
@@ -95,5 +95,67 @@ describe("the 10 mutation rules", () => {
     const leet = offRules.find((r) => r.name === "leet_speak");
     expect(leet !== undefined).toBe(true);
     expect(leet!.apply("Vegeta")).toEqual([]);
+  });
+
+  it("keyboard_proximity sits between common_suffix and char_replace", () => {
+    const names = rules.map((r) => r.name);
+    expect(names.indexOf("keyboard_proximity")).toBe(names.indexOf("common_suffix") + 1);
+    expect(names.indexOf("keyboard_proximity")).toBe(names.indexOf("char_replace") - 1);
+  });
+});
+
+describe("keyboard_proximity", () => {
+  it("substitutes one character with an adjacent key", () => {
+    const out = rule("keyboard_proximity").apply("goku");
+    expect(out).toContain("yoku"); // g -> y
+    expect(out).toContain("giku"); // o -> i
+    expect(out).toContain("goju"); // k -> j
+    expect(out).toContain("goki"); // u -> i
+    // one substitution per variant; the token length is preserved
+    for (const v of out) {
+      expect(v).toHaveLength(4);
+      expect(v).not.toBe("goku");
+    }
+  });
+
+  it("preserves case at uppercase positions", () => {
+    const out = rule("keyboard_proximity").apply("Goku");
+    expect(out).toContain("Yoku"); // G -> Y stays uppercase
+    expect(out).toContain("Giku"); // lower o -> lower i
+  });
+
+  it("caps output at 64 variants", () => {
+    // 20 positions x 4 adjacent keys ('w' row) = 80 uncapped; the cap stops at 64.
+    const out = rule("keyboard_proximity").apply("w".repeat(20));
+    expect(out).toHaveLength(64);
+  });
+
+  it("skips non-letter characters", () => {
+    expect(rule("keyboard_proximity").apply("1234!@#")).toEqual([]);
+    expect(rule("keyboard_proximity").apply("g1")).toHaveLength(6); // only 'g' has adjacency
+  });
+});
+
+describe("expandYearPatterns", () => {
+  it("expands a 4-digit year into the documented date patterns", () => {
+    const out = expandYearPatterns(["2022"]);
+    expect(out).toContain("2022");
+    expect(out).toContain("22");
+    expect(out).toContain("0122"); // MM+YY
+    expect(out).toContain("1222"); // MM+YY (December)
+    expect(out).toContain("012022"); // MM+YYYY
+    expect(out).toContain("122022"); // MM+YYYY (December)
+    expect(out).toContain("01012022"); // DD+MM+YYYY (dd=01, m=1)
+    expect(out).toContain("151222"); // DD+MM+YY (dd=15, m=12)
+    // 2 + 12*2 + 2*12*2 = 74; the patterns never collide
+    expect(out).toHaveLength(74);
+  });
+
+  it("dedupes repeated years", () => {
+    expect(expandYearPatterns(["2022", "2022"])).toHaveLength(74);
+  });
+
+  it("passes non-4-digit input through unchanged", () => {
+    expect(expandYearPatterns(["22", "20222", "abcd", ""])).toEqual(["22", "20222", "abcd", ""]);
   });
 });

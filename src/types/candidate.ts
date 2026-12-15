@@ -18,6 +18,13 @@ export interface CrackOptions {
   maxCandidates: number;
   checkpointInterval: number;
   resumeFrom: string | null;
+  /**
+   * Allow the GPU (hashcat) fast-path. Defaults to true — the engine only
+   * skips the GPU path when this is explicitly false (`--no-gpu`). The GPU
+   * path is purely additive: a hashcat miss always falls through to CPU
+   * verification of the same candidates.
+   */
+  gpu?: boolean;
 }
 
 export interface CrackResult {
