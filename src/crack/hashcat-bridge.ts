@@ -24,6 +24,15 @@ import { writeFileSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+export function hashcatEnv(): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  const cudaLib = "/home/shax/Apps/cuda13-compat/lib64";
+  env.LD_LIBRARY_PATH = env.LD_LIBRARY_PATH
+    ? `${cudaLib}:${env.LD_LIBRARY_PATH}`
+    : cudaLib;
+  return env;
+}
+
 /** hashcat `-m` modes this bridge is expected to support (documented above). */
 export const HASHCAT_MODES = {
   /** Bitcoin / Litecoin wallet.dat (Bitcoin Core mkey). */
@@ -54,6 +63,7 @@ export function isHashcatAvailable(): boolean {
       timeout: 5000,
       stdio: "ignore",
       windowsHide: true,
+      env: hashcatEnv(),
     });
     if (!r.error && r.status === 0) return true;
   } catch {
@@ -80,6 +90,7 @@ function runWithTimeout(
     try {
       proc = spawn(cmd, args, {
         stdio: ["ignore", "pipe", "pipe"],
+        env: hashcatEnv(),
         windowsHide: true,
       });
     } catch {
@@ -132,6 +143,93 @@ function parseCrack(stdout: string, candidates: string[]): string | null {
     }
   }
   return null;
+}
+
+/**
+ * Format a PBKDF2-HMAC-SHA256 hash line for hashcat mode 10900.
+ * The "hash" here is the MAC or verification vector the wallet stores.
+ *
+ * @param iterations  PBKDF2 iteration count (e.g. 4000 for Keplr, 600000 for MetaMask)
+ * @param salt        the PBKDF2 salt bytes
+ * @param hash        the stored MAC / verification hash bytes
+ */
+export function formatPbkdf2Sha256(iterations: number, salt: Buffer, hash: Buffer): string {
+  return `sha256:${iterations}:${salt.toString("base64")}:${hash.toString("base64")}`;
+}
+
+/**
+ * Format an Ethereum/MetaMask wallet hash line for hashcat mode 15600.
+ *
+ * @param iterations  PBKDF2 iteration count
+ * @param salt        the PBKDF2 salt bytes
+ * @param cipher      the AES-GCM ciphertext bytes (must be 32 bytes = 64 hex chars)
+ * @param mac         the GCM auth tag bytes (16 bytes = 32 hex chars)
+ */
+export function formatEthereumPbkdf2(
+  iterations: number,
+  salt: Buffer,
+  cipher: Buffer,
+  mac: Buffer
+): string {
+  return `$ethereum$p*${iterations}*${salt.toString("hex")}*${cipher.toString("hex")}*${mac.toString("hex")}`;
+}
+
+/**
+ * Format a Bitcoin Core wallet.dat hash line for hashcat mode 11300.
+ *
+ * The format is documented in hashcat's module_11300.c. The fields are:
+ *   $bitcoin$<cry_master_len>$<cry_master_hex>$<cry_salt_len>$<cry_salt_hex>
+ *   $<cry_rounds>$<ckey_len>$<ckey_hex>$<public_key_len>$<public_key_hex>
+ *
+ * @param encryptionKey   the encrypted master key bytes (strEncryptionKey)
+ * @param encryptionSalt  the encryption salt bytes (strEncryptionSalt)
+ * @param iterations      the PBKDF2 iteration count (nDeriveIterations)
+ * @param ckey            an encrypted ckey ciphertext (for verification)
+ * @param publicKey       the corresponding public key (for verification)
+ */
+export function formatBitcoinCore(
+  encryptionKey: Buffer,
+  encryptionSalt: Buffer,
+  iterations: number,
+  ckey: Buffer,
+  publicKey: Buffer
+): string {
+  const ek = encryptionKey.toString("hex");
+  const es = encryptionSalt.toString("hex");
+  const ck = ckey.toString("hex");
+  const pk = publicKey.toString("hex");
+  return `$bitcoin$${ek.length}$${ek}$${es.length}$${es}$${iterations}$${ck.length}$${ck}$${pk.length}$${pk}`;
+}
+
+/**
+ * Format an Electrum wallet hash line for hashcat mode 16600 (Salt-Type 1, modern).
+ *
+ * @param salt    the PBKDF2 salt (hex-encoded in the hash line)
+ * @param mac     the stored HMAC-SHA256 mac (hex-encoded in the hash line)
+ */
+export function formatElectrum(salt: Buffer, mac: Buffer): string {
+  return `$electrum$1*${salt.toString("hex")}*${mac.toString("hex")}`;
+}
+
+/**
+ * Format a raw scrypt hash line for hashcat mode 8900.
+ * Used as a pre-filter for BIP-38: hashcat tests scrypt derivation speed,
+ * and matches must be re-verified by the plugin's full AES+addresshash check.
+ *
+ * @param N      scrypt cost parameter
+ * @param r      scrypt block size
+ * @param p      scrypt parallelization
+ * @param salt   the scrypt salt (addresshash for BIP-38)
+ * @param hash   the first 32 bytes of the expected scrypt output (derivedhalf2)
+ */
+export function formatScrypt(
+  N: number,
+  r: number,
+  p: number,
+  salt: Buffer,
+  hash: Buffer
+): string {
+  return `SCRYPT:${N}:${r}:${p}:${salt.toString("base64")}:${hash.toString("base64")}`;
 }
 
 /**

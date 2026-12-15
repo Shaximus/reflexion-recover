@@ -15,6 +15,10 @@ import { describe, it, expect } from "vitest";
 import {
   isHashcatAvailable,
   runHashcat,
+  hashcatEnv,
+  formatPbkdf2Sha256,
+  formatEthereumPbkdf2,
+  formatElectrum,
   HASHCAT_MODES,
 } from "../../src/crack/hashcat-bridge.js";
 
@@ -67,5 +71,47 @@ describe("hashcat bridge", () => {
     expect(HASHCAT_MODES.electrum).toBe(16600);
     expect(HASHCAT_MODES.scrypt).toBe(11700);
     expect(HASHCAT_MODES.bip38).toBe(11700);
+  });
+});
+
+describe("hash-line formatters", () => {
+  it("formatPbkdf2Sha256 produces the sha256:iter:b64salt:b64hash format", () => {
+    const salt = Buffer.from("test-salt");
+    const hash = Buffer.from("test-hash-value-32bytes-padding!");
+    const line = formatPbkdf2Sha256(4000, salt, hash);
+    expect(line).toBe(`sha256:4000:${salt.toString("base64")}:${hash.toString("base64")}`);
+  });
+
+  it("formatEthereumPbkdf2 produces the $ethereum$p* format", () => {
+    const salt = Buffer.alloc(32, 0xAA);
+    const cipher = Buffer.alloc(32, 0xBB);
+    const mac = Buffer.alloc(16, 0xCC);
+    const line = formatEthereumPbkdf2(600000, salt, cipher, mac);
+    expect(line).toMatch(/^\$ethereum\$p\*600000\*/);
+    expect(line).toContain(salt.toString("hex"));
+  });
+
+  it("formatElectrum produces the $electrum$1* format", () => {
+    const salt = Buffer.alloc(16, 0xDD);
+    const mac = Buffer.alloc(32, 0xEE);
+    const line = formatElectrum(salt, mac);
+    expect(line).toMatch(/^\$electrum\$1\*/);
+  });
+});
+
+describe("hashcatEnv", () => {
+  it("includes the CUDA library path in LD_LIBRARY_PATH", () => {
+    const orig = process.env.LD_LIBRARY_PATH;
+    process.env.LD_LIBRARY_PATH = "/orig/lib";
+    try {
+      const env = hashcatEnv();
+      expect(env.LD_LIBRARY_PATH).toContain("/home/shax/Apps/cuda13-compat/lib64");
+      expect(env.LD_LIBRARY_PATH).toBe(
+        "/home/shax/Apps/cuda13-compat/lib64:/orig/lib"
+      );
+    } finally {
+      if (orig === undefined) delete process.env.LD_LIBRARY_PATH;
+      else process.env.LD_LIBRARY_PATH = orig;
+    }
   });
 });
