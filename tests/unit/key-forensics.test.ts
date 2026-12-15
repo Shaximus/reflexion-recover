@@ -32,6 +32,11 @@ import {
   recoverFromReuse,
 } from "../../src/key-forensics/nonce-reuse.js";
 import { repairWif, detectDamagedFormat } from "../../src/key-forensics/wif-repair.js";
+import {
+  enumerateCandidates,
+  parseMaskedTemplate,
+  totalCombinations,
+} from "../../src/key-forensics/repair-engine.js";
 import { repairExtendedKey } from "../../src/key-forensics/xprv-repair.js";
 import { deriveBip85, BIP85_PURPOSE } from "../../src/key-forensics/bip85.js";
 import { base58CheckEncode } from "../../src/utils/base58.js";
@@ -223,6 +228,47 @@ describe("G2 — WIF checksum-aided repair", () => {
     const bad = repairWif("hello world");
     expect(bad.ok).toBe(false);
     expect(bad.message).toContain("neither a 51/52-char");
+  });
+
+  it("hex input with 8 masked nibbles (the 4-byte tier) runs capped and reports truncation", () => {
+    // The brief's headline tier arithmetic: 4 damaged bytes = 8 masked hex
+    // nibbles = 16^8 ≈ 4.3e9 combinations. Hex has no checksum, so repair
+    // enumerates for real; the bounded run stops at the 1000-candidate report
+    // cap (MAX_REPORTED) and must report truncated=true with examined < total.
+    const damaged = KEY1_HEX.slice(0, 56) + "????????"; // last 4 bytes masked
+    const result = repairWif(damaged, { maxUnknown: 8 });
+    expect(result.ok).toBe(true);
+    expect(result.format).toBe("hex");
+    expect(result.maskCount).toBe(8);
+    expect(result.combinations).toBe(4_294_967_296); // 16^8 — the ~4.3e9 tier
+    expect(result.candidates).toHaveLength(1000); // MAX_REPORTED report cap
+    // 1001 examined: the first fill enumerated is all-zero (digits start at
+    // 0), which fails the range check; the following 1000 fills are in range.
+    expect(result.examined).toBe(1001);
+    expect(result.truncated).toBe(true); // stopped far before exhaustion
+    expect(result.message).toContain("report cap");
+  });
+
+  it("engine cap + progress fire at enumeration depth (8 hex masks, capped run)", () => {
+    // The repair-engine machinery the tier depends on: onProgress fires once
+    // per PROGRESS_EVERY (1e6) examined candidates, and maxCandidates stops
+    // the generator before exhaustion. Bounded here: 1e6+1 pure string
+    // candidates, no crypto in the inner loop.
+    const damaged = KEY1_HEX.slice(0, 56) + "????????";
+    const mt = parseMaskedTemplate(damaged, "hex");
+    expect(mt.positions).toHaveLength(8);
+    expect(totalCombinations(mt)).toBe(4_294_967_296);
+    const progress: number[] = [];
+    const cap = 1_000_001;
+    let yielded = 0;
+    for (const _ of enumerateCandidates(mt, {
+      maxCandidates: cap,
+      onProgress: (n) => progress.push(n),
+    })) {
+      yielded++;
+    }
+    expect(yielded).toBe(cap); // stopped at the cap, not exhausted (4.3e9 remain)
+    expect(progress).toEqual([1_000_000]); // fires exactly once, at the running count
   });
 
   it("a checksum-valid but structurally invalid fill is rejected", () => {
