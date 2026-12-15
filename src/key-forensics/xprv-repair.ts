@@ -22,11 +22,13 @@ import * as tinySecp from "tiny-secp256k1";
 
 import { base58CheckDecode } from "../utils/base58.js";
 import {
+  CANCEL_CHECK_EVERY,
   enumerateCandidates,
   parseMaskedTemplate,
   totalCombinations,
   type EnumerateOptions,
 } from "./repair-engine.js";
+import { yieldToEventLoop } from "../utils/yield-loop.js";
 
 /** Hard ceiling on examined candidates (same tier as wif-repair). */
 const EXAMINE_CAP = 5_000_000_000;
@@ -68,6 +70,12 @@ export interface XprvRepairOptions {
   /** Enumerate every valid repair instead of stopping at the first (default false). */
   all?: boolean;
   onProgress?: (examined: number) => void;
+  /**
+   * Cancellation seam (additive — the CLI passes none): checked every
+   * CANCEL_CHECK_EVERY candidates; returning true aborts the enumeration and
+   * the result carries cancelled: true.
+   */
+  shouldCancel?: () => boolean;
 }
 
 /** One valid repaired extended key. */
@@ -92,6 +100,8 @@ export interface XprvRepairResult {
   truncated: boolean;
   candidates: XprvRepairCandidate[];
   message: string;
+  /** True only when shouldCancel aborted the enumeration (additive). */
+  cancelled?: boolean;
 }
 
 /**
@@ -99,7 +109,7 @@ export interface XprvRepairResult {
  * unreadable characters). Checksum + SLIP-132 version + length + range filter;
  * early exit at the first valid repair unless `all`.
  */
-export function repairExtendedKey(input: string, opts: XprvRepairOptions = {}): XprvRepairResult {
+export async function repairExtendedKey(input: string, opts: XprvRepairOptions = {}): Promise<XprvRepairResult> {
   const maxUnknown = opts.maxUnknown ?? 4;
   const mt = parseMaskedTemplate(input, "base58");
   if (mt.positions.length > maxUnknown) {
@@ -121,6 +131,7 @@ export function repairExtendedKey(input: string, opts: XprvRepairOptions = {}): 
   const seen = new Set<string>();
   let examined = 0;
   let truncated = false;
+  let cancelled = false;
 
   const enumOpts: EnumerateOptions = {
     maxCandidates: EXAMINE_CAP,
@@ -128,6 +139,13 @@ export function repairExtendedKey(input: string, opts: XprvRepairOptions = {}): 
   };
 
   for (const candidateStr of enumerateCandidates(mt, enumOpts)) {
+    if (examined % CANCEL_CHECK_EVERY === 0) {
+      if (opts.shouldCancel?.() === true) {
+        cancelled = true;
+        break;
+      }
+      await yieldToEventLoop();
+    }
     examined++;
     let payload: Buffer;
     try {
@@ -179,5 +197,6 @@ export function repairExtendedKey(input: string, opts: XprvRepairOptions = {}): 
     truncated,
     candidates,
     message,
+    ...(cancelled ? { cancelled: true } : {}),
   };
 }

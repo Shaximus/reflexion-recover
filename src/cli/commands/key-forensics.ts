@@ -92,6 +92,12 @@ export interface KeyForensicsInput {
    * (both, never either/or). Counts only — never key material.
    */
   onProgress?: (n: number) => void;
+  /**
+   * Cancellation seam (additive — the CLI passes none): repair modes only,
+   * forwarded to repairWif/repairExtendedKey; a cancelled repair sets
+   * KeyForensicsResult.cancelled.
+   */
+  shouldCancel?: () => boolean;
   ctx: CliContext;
 }
 
@@ -110,6 +116,8 @@ export interface KeyForensicsResult {
    * recovered.
    */
   secrets?: { name: string; value: string }[];
+  /** True only when a repair was aborted via shouldCancel (additive; the CLI ignores it). */
+  cancelled?: boolean;
 }
 
 /** Parse an index spec: "0-4" (inclusive range) or "0,2,3" (list); mixed allowed. */
@@ -133,7 +141,7 @@ export function parseIndices(spec: string): number[] {
   return [...new Set(out)];
 }
 
-function runWifRepair(input: KeyForensicsInput): KeyForensicsResult {
+async function runWifRepair(input: KeyForensicsInput): Promise<KeyForensicsResult> {
   const { ctx } = input;
   const emit = (line: string): void => ctx.logger.report(line);
   if (input.key === undefined) {
@@ -144,7 +152,7 @@ function runWifRepair(input: KeyForensicsInput): KeyForensicsResult {
   }
   let result;
   try {
-    result = repairWif(input.key, {
+    result = await repairWif(input.key, {
       maxUnknown: input.maxUnknown,
       all: input.all,
       // BOTH-call semantics: the additive input seam fires beside the
@@ -153,6 +161,7 @@ function runWifRepair(input: KeyForensicsInput): KeyForensicsResult {
         input.onProgress?.(n);
         ctx.logger.info(`key-forensics: examined ${n.toLocaleString()} candidate(s)...`);
       },
+      shouldCancel: input.shouldCancel,
     });
   } catch (err) {
     const message = `key-forensics: wif-repair failed — ${(err as Error).message}`;
@@ -185,10 +194,17 @@ function runWifRepair(input: KeyForensicsInput): KeyForensicsResult {
       secrets.push({ name: "key-hex-swapped", value: c.swappedKeyHex });
     }
   }
-  return { ok: result.ok, mode: input.mode, message: result.message, secretCount: result.candidates.length, secrets };
+  return {
+    ok: result.ok,
+    mode: input.mode,
+    message: result.message,
+    secretCount: result.candidates.length,
+    secrets,
+    ...(result.cancelled === true ? { cancelled: true } : {}),
+  };
 }
 
-function runXprvRepair(input: KeyForensicsInput): KeyForensicsResult {
+async function runXprvRepair(input: KeyForensicsInput): Promise<KeyForensicsResult> {
   const { ctx } = input;
   const emit = (line: string): void => ctx.logger.report(line);
   if (input.key === undefined) {
@@ -199,7 +215,7 @@ function runXprvRepair(input: KeyForensicsInput): KeyForensicsResult {
   }
   let result;
   try {
-    result = repairExtendedKey(input.key, {
+    result = await repairExtendedKey(input.key, {
       maxUnknown: input.maxUnknown,
       all: input.all,
       // BOTH-call semantics: the additive input seam fires beside the
@@ -208,6 +224,7 @@ function runXprvRepair(input: KeyForensicsInput): KeyForensicsResult {
         input.onProgress?.(n);
         ctx.logger.info(`key-forensics: examined ${n.toLocaleString()} candidate(s)...`);
       },
+      shouldCancel: input.shouldCancel,
     });
   } catch (err) {
     const message = `key-forensics: xprv-repair failed — ${(err as Error).message}`;
@@ -237,7 +254,14 @@ function runXprvRepair(input: KeyForensicsInput): KeyForensicsResult {
       secrets.push({ name: c.format, value: c.extendedKey });
     }
   }
-  return { ok: result.ok, mode: input.mode, message: result.message, secretCount: result.candidates.length, secrets };
+  return {
+    ok: result.ok,
+    mode: input.mode,
+    message: result.message,
+    secretCount: result.candidates.length,
+    secrets,
+    ...(result.cancelled === true ? { cancelled: true } : {}),
+  };
 }
 
 function runNonceReuse(input: KeyForensicsInput): KeyForensicsResult {
@@ -415,7 +439,7 @@ function runBip85(input: KeyForensicsInput): KeyForensicsResult {
 }
 
 /** Run the key-forensics command for one mode. */
-export function runKeyForensics(input: KeyForensicsInput): KeyForensicsResult {
+export async function runKeyForensics(input: KeyForensicsInput): Promise<KeyForensicsResult> {
   switch (input.mode) {
     case "wif-repair":
       return runWifRepair(input);
@@ -452,7 +476,7 @@ export function registerKeyForensics(program: Command): void {
     .option("--words <n>", "bip85: BIP-39 word count for app 39' (12|15|18|21|24)", "12")
     .option("--hex-bytes <n>", "bip85: app 128169' entropy byte count (16..64)", "32")
     .option("--indices <spec>", "bip85: index spec, range or list", "0-4")
-    .action((opts: Record<string, unknown>, command: Command) => {
+    .action(async (opts: Record<string, unknown>, command: Command) => {
       const ctx = buildContextFromCommand(command);
       const mode = typeof opts.mode === "string" ? opts.mode : undefined;
       if (mode === undefined || !(KEY_FORENSICS_MODES as readonly string[]).includes(mode)) {
@@ -462,7 +486,7 @@ export function registerKeyForensics(program: Command): void {
         process.exitCode = 1;
         return;
       }
-      const result = runKeyForensics({
+      const result = await runKeyForensics({
         mode: mode as KeyForensicsMode,
         key: typeof opts.key === "string" ? opts.key : undefined,
         signatures: typeof opts.signatures === "string" ? opts.signatures : undefined,

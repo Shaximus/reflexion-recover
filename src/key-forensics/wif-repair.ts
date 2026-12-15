@@ -36,11 +36,13 @@ import * as tinySecp from "tiny-secp256k1";
 
 import { base58CheckDecode, base58CheckEncode } from "../utils/base58.js";
 import {
+  CANCEL_CHECK_EVERY,
   enumerateCandidates,
   parseMaskedTemplate,
   totalCombinations,
   type EnumerateOptions,
 } from "./repair-engine.js";
+import { yieldToEventLoop } from "../utils/yield-loop.js";
 
 /** Hard ceiling on examined candidates so a k=8 hex mask cannot run forever. */
 const EXAMINE_CAP = 5_000_000_000; // ≈ 256^4 (4.3e9) + headroom — brief's "minutes-to-hours" tier
@@ -57,6 +59,12 @@ export interface WifRepairOptions {
   all?: boolean;
   /** Progress callback (examined count), wired to the CLI's progress reporting. */
   onProgress?: (examined: number) => void;
+  /**
+   * Cancellation seam (additive — the CLI passes none): checked every
+   * CANCEL_CHECK_EVERY candidates; returning true aborts the enumeration and
+   * the result carries cancelled: true.
+   */
+  shouldCancel?: () => boolean;
 }
 
 /** One valid repaired key with both WIF forms and both address forms. */
@@ -88,6 +96,8 @@ export interface WifRepairResult {
   truncated: boolean;
   candidates: WifRepairCandidate[];
   message: string;
+  /** True only when shouldCancel aborted the enumeration (additive). */
+  cancelled?: boolean;
 }
 
 /**
@@ -137,7 +147,7 @@ function buildCandidate(key: Buffer, wif: string, compressed: boolean): WifRepai
  * enumeration (early exit by default, `all` enumerates everything). Hex path:
  * range-only filter (no checksum exists) — reports the candidate set.
  */
-export function repairWif(input: string, opts: WifRepairOptions = {}): WifRepairResult {
+export async function repairWif(input: string, opts: WifRepairOptions = {}): Promise<WifRepairResult> {
   const maxUnknown = opts.maxUnknown ?? 4;
   const format = detectDamagedFormat(input);
   if (format === null) {
@@ -176,6 +186,7 @@ export function repairWif(input: string, opts: WifRepairOptions = {}): WifRepair
   const seenKeys = new Set<string>();
   let examined = 0;
   let truncated = false;
+  let cancelled = false;
 
   const enumOpts: EnumerateOptions = {
     maxCandidates: EXAMINE_CAP,
@@ -183,6 +194,13 @@ export function repairWif(input: string, opts: WifRepairOptions = {}): WifRepair
   };
 
   for (const candidateStr of enumerateCandidates(mt, enumOpts)) {
+    if (examined % CANCEL_CHECK_EVERY === 0) {
+      if (opts.shouldCancel?.() === true) {
+        cancelled = true;
+        break;
+      }
+      await yieldToEventLoop();
+    }
     examined++;
     let key: Buffer | null = null;
     let wif: string | null = null;
@@ -246,5 +264,6 @@ export function repairWif(input: string, opts: WifRepairOptions = {}): WifRepair
     truncated,
     candidates,
     message,
+    ...(cancelled ? { cancelled: true } : {}),
   };
 }

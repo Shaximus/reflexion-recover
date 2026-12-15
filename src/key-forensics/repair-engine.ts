@@ -90,6 +90,9 @@ export interface EnumerateOptions {
 
 const PROGRESS_EVERY = 1_000_000;
 
+/** Cancel-check granularity: responsive cancellation without per-candidate overhead. */
+export const CANCEL_CHECK_EVERY = 10_000;
+
 /**
  * Yield every candidate string produced by filling each mask position with
  * each alphabet character (rightmost position counts fastest). With zero masks

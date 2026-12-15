@@ -8,10 +8,12 @@ import { SecretField } from "./SecretField";
 import { STATUS_COLOR } from "./status-color";
 
 // Capabilities whose adapter passes ctx.shouldCancel into the engine (verified
-// against ui/server/src/adapters: only crack.ts and seed-recover.ts do). The
-// cancel button renders only for these, computed here from the job's own
-// capability — JobsPage (arbitrary capabilities) needs no per-page prop.
-const CANCELLABLE_CAPABILITIES = new Set(["crack", "seed-recover"]);
+// against ui/server/src/adapters: crack.ts, seed-recover.ts and key-forensics.ts
+// do). The cancel button renders only for these, computed here from the job's
+// own capability — JobsPage (arbitrary capabilities) needs no per-page prop.
+// For key-forensics the flag only affects the REPAIR modes (wif-repair/
+// xprv-repair); nonce-reuse/bip85 finish in ms — it is never consulted by them.
+const CANCELLABLE_CAPABILITIES = new Set(["crack", "seed-recover", "key-forensics"]);
 
 // Capabilities whose result block only renders at terminal status — the
 // pre-migration pages gated artifacts/forensics/wipe summaries on !isRunning

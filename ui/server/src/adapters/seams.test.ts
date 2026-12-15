@@ -172,10 +172,10 @@ describe("command-level progress seams (spy tests)", () => {
     }
   }, 30000);
 
-  it("runKeyForensics wif-repair fires onProgress with examined counts", () => {
+  it("runKeyForensics wif-repair fires onProgress with examined counts", async () => {
     const { ctx } = createQuietContext(dir);
     const seen: number[] = [];
-    const result = runKeyForensics({
+    const result = await runKeyForensics({
       mode: "wif-repair",
       key: DAMAGED_WIF_4MASK,
       maxUnknown: 4,

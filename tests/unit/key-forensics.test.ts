@@ -33,6 +33,7 @@ import {
 } from "../../src/key-forensics/nonce-reuse.js";
 import { repairWif, detectDamagedFormat } from "../../src/key-forensics/wif-repair.js";
 import {
+  CANCEL_CHECK_EVERY,
   enumerateCandidates,
   parseMaskedTemplate,
   totalCombinations,
@@ -183,9 +184,9 @@ describe("G2 — WIF checksum-aided repair", () => {
     expect(detectDamagedFormat("not-a-key-at-all")).toBeNull();
   });
 
-  it("repairs a single masked character in a compressed WIF", () => {
+  it("repairs a single masked character in a compressed WIF", async () => {
     const damaged = WIF_COMPRESSED.slice(0, 26) + "?" + WIF_COMPRESSED.slice(27);
-    const result = repairWif(damaged);
+    const result = await repairWif(damaged);
     expect(result.ok).toBe(true);
     expect(result.candidates).toHaveLength(1);
     const c = result.candidates[0];
@@ -199,10 +200,10 @@ describe("G2 — WIF checksum-aided repair", () => {
     expect(c?.swappedKeyHex).toBe("0100000000000000000000000000000000000000000000000000000000000000");
   });
 
-  it("repairs a two-mask damaged uncompressed WIF (58^2 enumeration)", () => {
+  it("repairs a two-mask damaged uncompressed WIF (58^2 enumeration)", async () => {
     const damaged =
       WIF_UNCOMPRESSED.slice(0, 10) + "?" + WIF_UNCOMPRESSED.slice(11, 40) + "." + WIF_UNCOMPRESSED.slice(41);
-    const result = repairWif(damaged);
+    const result = await repairWif(damaged);
     expect(result.ok).toBe(true);
     expect(result.combinations).toBe(58 * 58);
     expect(result.candidates).toHaveLength(1);
@@ -211,9 +212,9 @@ describe("G2 — WIF checksum-aided repair", () => {
     expect(result.candidates[0]?.keyHex).toBe(KEY1_HEX);
   });
 
-  it("hex input with one masked byte reports the candidate set (no checksum)", () => {
+  it("hex input with one masked byte reports the candidate set (no checksum)", async () => {
     const damaged = KEY1_HEX.slice(0, 62) + "??"; // last byte unknown
-    const result = repairWif(damaged);
+    const result = await repairWif(damaged);
     expect(result.ok).toBe(true);
     expect(result.format).toBe("hex");
     // Every in-range byte is a candidate: 0x00 fails range, 0x01..0xff pass.
@@ -221,22 +222,22 @@ describe("G2 — WIF checksum-aided repair", () => {
     expect(result.candidates.map((c) => c.keyHex)).toContain(KEY1_HEX);
   });
 
-  it("rejects masks beyond --max-unknown and garbage input", () => {
+  it("rejects masks beyond --max-unknown and garbage input", async () => {
     const damaged = WIF_COMPRESSED.slice(0, 20) + "??" + WIF_COMPRESSED.slice(22, 30) + "?" + WIF_COMPRESSED.slice(31);
-    expect(repairWif(damaged, { maxUnknown: 2 }).ok).toBe(false); // 3 masks > cap 2
-    expect(repairWif(damaged, { maxUnknown: 3 }).combinations).toBe(58 * 58 * 58);
-    const bad = repairWif("hello world");
+    expect((await repairWif(damaged, { maxUnknown: 2 })).ok).toBe(false); // 3 masks > cap 2
+    expect((await repairWif(damaged, { maxUnknown: 3 })).combinations).toBe(58 * 58 * 58);
+    const bad = await repairWif("hello world");
     expect(bad.ok).toBe(false);
     expect(bad.message).toContain("neither a 51/52-char");
   });
 
-  it("hex input with 8 masked nibbles (the 4-byte tier) runs capped and reports truncation", () => {
+  it("hex input with 8 masked nibbles (the 4-byte tier) runs capped and reports truncation", async () => {
     // The brief's headline tier arithmetic: 4 damaged bytes = 8 masked hex
     // nibbles = 16^8 ≈ 4.3e9 combinations. Hex has no checksum, so repair
     // enumerates for real; the bounded run stops at the 1000-candidate report
     // cap (MAX_REPORTED) and must report truncated=true with examined < total.
     const damaged = KEY1_HEX.slice(0, 56) + "????????"; // last 4 bytes masked
-    const result = repairWif(damaged, { maxUnknown: 8 });
+    const result = await repairWif(damaged, { maxUnknown: 8 });
     expect(result.ok).toBe(true);
     expect(result.format).toBe("hex");
     expect(result.maskCount).toBe(8);
@@ -271,23 +272,35 @@ describe("G2 — WIF checksum-aided repair", () => {
     expect(progress).toEqual([1_000_000]); // fires exactly once, at the running count
   });
 
-  it("a checksum-valid but structurally invalid fill is rejected", () => {
+  it("a checksum-valid but structurally invalid fill is rejected", async () => {
     // Mask a character OUTSIDE the checksum so only key bytes change: the
     // repaired WIF still passes checksum, version and range — proving the
     // filter chain does not over-reject. (The 1-2^-32 case: a wrong fill in
     // the checksum region fails checksum; here we assert the positive path.)
     const damaged = WIF_COMPRESSED.slice(0, 2) + "?" + WIF_COMPRESSED.slice(3);
-    const result = repairWif(damaged);
+    const result = await repairWif(damaged);
     expect(result.ok).toBe(true);
     expect(result.candidates).toHaveLength(1);
     expect(result.candidates[0]?.keyHex).toBe(KEY1_HEX);
   });
+
+  it("shouldCancel aborts the enumeration immediately (cancelled result, no recovery)", async () => {
+    // The cancel check fires at the TOP of the consumption loop, so the first
+    // iteration breaks at examined = 0 — the enumeration stops before any
+    // candidate is examined (a single harmless event-loop yield).
+    const damaged = WIF_COMPRESSED.slice(0, 26) + "?" + WIF_COMPRESSED.slice(27);
+    const result = await repairWif(damaged, { shouldCancel: () => true });
+    expect(result.cancelled).toBe(true);
+    expect(result.ok).toBe(false);
+    expect(result.candidates).toHaveLength(0);
+    expect(result.examined).toBeLessThan(CANCEL_CHECK_EVERY);
+  });
 });
 
 describe("G3 — xprv/xpub checksum repair", () => {
-  it("repairs a single masked character of the SLIP-0132 test-vector xprv", () => {
+  it("repairs a single masked character of the SLIP-0132 test-vector xprv", async () => {
     const damaged = SLIP132_XPRV.slice(0, 40) + "?" + SLIP132_XPRV.slice(41);
-    const result = repairExtendedKey(damaged);
+    const result = await repairExtendedKey(damaged);
     expect(result.ok).toBe(true);
     expect(result.candidates).toHaveLength(1);
     const c = result.candidates[0];
@@ -298,14 +311,14 @@ describe("G3 — xprv/xpub checksum repair", () => {
     expect(c?.chainCodeHex).toHaveLength(64);
   });
 
-  it("an unmasked valid extended key round-trips (0-mask identity repair)", () => {
-    const result = repairExtendedKey(SLIP132_XPRV);
+  it("an unmasked valid extended key round-trips (0-mask identity repair)", async () => {
+    const result = await repairExtendedKey(SLIP132_XPRV);
     expect(result.ok).toBe(true);
     expect(result.candidates[0]?.extendedKey).toBe(SLIP132_XPRV);
     expect(result.combinations).toBe(1);
   });
 
-  it("rejects a checksum-valid payload with an unregistered version", () => {
+  it("rejects a checksum-valid payload with an unregistered version", async () => {
     // Build a 78-byte payload with version 0x01020304 (not SLIP-132) — the
     // Base58Check checksum is VALID by construction, so only the version-byte
     // sanity check can reject it.
@@ -320,16 +333,16 @@ describe("G3 — xprv/xpub checksum repair", () => {
       Buffer.from([0x02]), // in-range private key
     ]);
     const strange = base58CheckEncode(payload);
-    const result = repairExtendedKey(strange);
+    const result = await repairExtendedKey(strange);
     expect(result.ok).toBe(false);
     expect(result.message).toContain("no valid extended key");
   });
 
-  it("random garbage with masks yields no candidates", () => {
+  it("random garbage with masks yields no candidates", async () => {
     // base58-alphabet garbage (no 0/O/I/l), 2 masks: every fill fails
     // checksum / length / version, so no candidate can emerge.
     const garbage = "5H2pR4SEPtAU7EXTwvnYfckicXYya29aR8CthfBmf3zU6fm7oKxR1ZjVdG".slice(0, 50) + "??";
-    const result = repairExtendedKey(garbage, { maxUnknown: 2 });
+    const result = await repairExtendedKey(garbage, { maxUnknown: 2 });
     expect(result.ok).toBe(false);
     expect(result.examined).toBe(58 * 58);
   });
@@ -386,14 +399,14 @@ describe("CLI surface — runKeyForensics + parseIndices", () => {
     expect(() => parseIndices("5-1")).toThrow(/inverted/);
   });
 
-  it("wif-repair mode: terminal carries the secret, the log file does not", () => {
+  it("wif-repair mode: terminal carries the secret, the log file does not", async () => {
     const dir = mkdtempSync(join(tmpdir(), "kf-cli-"));
     try {
       const { out, text } = makeSink();
       const logFile = join(dir, "kf.log");
       const ctx = createContext({ verbose: true, logFile }, out);
       const WIF = "KwDiBf89QgGbjEhKnhXJuH7LrciVrZi3qYjgd9M7rFU73sVHnoWn";
-      const result = runKeyForensics({
+      const result = await runKeyForensics({
         mode: "wif-repair",
         key: WIF.slice(0, 26) + "?" + WIF.slice(27),
         ctx,
@@ -410,7 +423,7 @@ describe("CLI surface — runKeyForensics + parseIndices", () => {
     }
   });
 
-  it("nonce-reuse mode: reads a signatures file and reports the recovered key", () => {
+  it("nonce-reuse mode: reads a signatures file and reports the recovered key", async () => {
     const dir = mkdtempSync(join(tmpdir(), "kf-cli-"));
     try {
       const d = 1n;
@@ -431,7 +444,7 @@ describe("CLI surface — runKeyForensics + parseIndices", () => {
       );
       const { out, text } = makeSink();
       const ctx = createContext({ verbose: false, logFile: undefined }, out);
-      const result = runKeyForensics({ mode: "nonce-reuse", signatures: file, ctx });
+      const result = await runKeyForensics({ mode: "nonce-reuse", signatures: file, ctx });
       expect(result.ok).toBe(true);
       expect(result.secretCount).toBeGreaterThanOrEqual(1);
       expect(text()).toContain("0000000000000000000000000000000000000000000000000000000000000001");
@@ -441,13 +454,13 @@ describe("CLI surface — runKeyForensics + parseIndices", () => {
     }
   });
 
-  it("bip85 mode: oracle mnemonic, apps restricted, secret terminal-only", () => {
+  it("bip85 mode: oracle mnemonic, apps restricted, secret terminal-only", async () => {
     const dir = mkdtempSync(join(tmpdir(), "kf-cli-"));
     try {
       const { out, text } = makeSink();
       const logFile = join(dir, "bip85.log");
       const ctx = createContext({ verbose: true, logFile }, out);
-      const result = runKeyForensics({
+      const result = await runKeyForensics({
         mode: "bip85",
         mnemonic: "fortune balcony kiss bottom dream obey repair legal actress hurdle offer dry",
         apps: "2",

@@ -43,12 +43,14 @@ const paramsSchema = z.object({
 });
 
 /**
- * Key-forensics job adapter. runKeyForensics is a SYNC function: the repair
- * modes (wif-repair, xprv-repair) block the server event loop for their
- * duration — bounded by the server-side maxUnknown clamp (1..4, hard cap 4 per
- * the plan's UI-guard guidance; the UI form default is Task 5's concern). There
- * is NO cancel seam: runKeyForensics takes no shouldCancel, so repair runs run
- * to completion once started (nonce-reuse/bip85 are fast — same wrapper).
+ * Key-forensics job adapter. runKeyForensics is ASYNC: the repair modes
+ * (wif-repair, xprv-repair) yield the event loop between cancel checks, so SSE
+ * progress and REST requests keep flowing mid-run and the job is cancellable —
+ * ctx.shouldCancel is passed through, and a cancelled repair maps to the
+ * "cancelled" terminal status. Bounded by the server-side maxUnknown clamp
+ * (1..4, hard cap 4 per the plan's UI-guard guidance; the UI form default is
+ * Task 5's concern). nonce-reuse/bip85 finish in milliseconds — the
+ * shouldCancel flag is simply never consulted by them (same wrapper).
  *
  * Secret extraction: runKeyForensics carries recovered values in the ADDITIVE
  * KeyForensicsResult.secrets field (set where the command calls reportSecret —
@@ -114,7 +116,7 @@ export const keyForensicsRunner: JobRunner = {
 
     const { ctx: quiet } = createQuietContext(ctx.sessionDir);
     try {
-      const result = runKeyForensics({
+      const result = await runKeyForensics({
         mode: p.mode,
         // Wire param privkey -> command field key.
         key: p.privkey,
@@ -132,8 +134,14 @@ export const keyForensicsRunner: JobRunner = {
         indices: p.indices,
         // Live counter seam (M4): repair modes only — examined count.
         onProgress: (n) => ctx.emitProgress({ examined: n }),
+        // Cancel seam (throughput-debt T4): repair modes consult it every
+        // CANCEL_CHECK_EVERY candidates; a cancelled repair returns cancelled:true.
+        shouldCancel: ctx.shouldCancel,
         ctx: quiet,
       });
+      if (result.cancelled === true) {
+        return { status: "cancelled", summary: { found: false, note: "cancelled" } };
+      }
       const secret = result.ok ? result.secrets?.[0] : undefined;
       if (result.ok && secret !== undefined) {
         return {
