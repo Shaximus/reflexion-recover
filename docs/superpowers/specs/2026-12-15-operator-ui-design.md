@@ -155,7 +155,7 @@ Navigation: sidebar grouped Engagement / Recovery suite / Forensics / Jobs; the 
 
 | Goal proof | Mechanism |
 |---|---|
-| 1. Root suite green | `npm test` unchanged (364+ passed, 3 sanctioned); UI server tests run in the same suite via a vitest project |
+| 1. Root suite green | `npm test` unchanged (364+ passed, 3 sanctioned); UI server tests run under a dedicated `ui/vitest.config.ts` via `npm run ui:test` (Vitest 2 has no `projects` field; a separate config keeps the root suite byte-identical) |
 | 2. UI typecheck+build | `npm run ui:build` (client tsc+vite build, server bundle) exit 0 |
 | 3. Scripted E2E | `npm run ui:e2e`: boots the server, runs seed-recover against the oracle fixture via API, asserts SSE progress events, job completion, and result addresses; plus chrome-devtools screenshot/DOM verification during implementation milestones |
 | 4. Secret hygiene | grep assertions in tests: registry files, server logs, and API responses contain no secret values after jobs complete; reveal endpoint is the only carrier |
