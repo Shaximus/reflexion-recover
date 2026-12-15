@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { CAPABILITY_MANIFEST } from "../manifest.js";
 import type { JobService } from "../jobs/runner.js";
 import type { UiConfig } from "../types.js";
 
@@ -12,10 +13,14 @@ export function healthRoutes(cfg: UiConfig, svc: JobService, startedAtMs: number
       uptimeMs: Date.now() - startedAtMs,
     })
   );
-  app.get("/api/commands", (c) =>
-    c.json({
-      commands: svc.capabilities().map((id) => ({ id, label: id, mode: "job" as const })),
-    })
-  );
+  // Manifest-driven: sync entries are always served; job entries appear only
+  // when a runner is registered under that id (M1 dynamic filtering kept).
+  app.get("/api/commands", (c) => {
+    const registered = svc.capabilities();
+    const commands = CAPABILITY_MANIFEST.filter(
+      (e) => e.mode === "sync" || registered.includes(e.id)
+    );
+    return c.json({ commands });
+  });
   return app;
 }

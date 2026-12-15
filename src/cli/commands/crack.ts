@@ -5,7 +5,9 @@
 //
 // SECURITY (guide §8.4): the found password and any recovered mnemonic are
 // written to the TERMINAL ONLY via `logger.reportSecret` — never to a log
-// file, and never carried in the returned {@link CrackOutcome}.
+// file. The returned {@link CrackOutcome} carries the found password as an
+// additive optional field (the UI vault surface consumes it); the CLI itself
+// never reads it.
 //
 // NOTE: the engine's own ProgressRenderer paints the live progress bar to the
 // terminal. Everything this command adds on top is summary logging (candidate
@@ -31,6 +33,8 @@ export interface CrackInput {
   maxCandidates?: number;
   /** GPU (hashcat) fast-path; undefined/true = enabled, false = CPU-only. */
   gpu?: boolean;
+  /** Cooperative cancellation (UI job runner); the CLI passes none. */
+  shouldCancel?: () => boolean;
   ctx: CliContext;
 }
 
@@ -46,6 +50,10 @@ export interface CrackOutcome {
   throughput: number;
   reportLines: string[];
   error?: string;
+  /** The found password — additive, set only on a found match. CLI never reads it. */
+  password?: string | null;
+  /** True when the engine stopped early because `shouldCancel()` returned true. */
+  cancelled?: boolean;
 }
 
 /**
@@ -114,6 +122,7 @@ export async function runCrack(input: CrackInput): Promise<CrackOutcome> {
     checkpointInterval: 0,
     resumeFrom,
     gpu: input.gpu !== false,
+    shouldCancel: input.shouldCancel,
   };
 
   emit(green(`cracking ${walletFile} with profile ${profileFile}`));
@@ -130,7 +139,11 @@ export async function runCrack(input: CrackInput): Promise<CrackOutcome> {
   );
 
   if (!result.found || result.password === null) {
-    emit(red("not recovered — no candidate verified"));
+    if (result.cancelled === true) {
+      emit(red("cancelled — stopped at batch boundary"));
+    } else {
+      emit(red("not recovered — no candidate verified"));
+    }
     return {
       ok: true,
       found: false,
@@ -140,6 +153,7 @@ export async function runCrack(input: CrackInput): Promise<CrackOutcome> {
       elapsedMs: result.elapsedMs,
       throughput: result.throughput,
       reportLines: lines,
+      ...(result.cancelled === true ? { cancelled: true } : {}),
     };
   }
 
@@ -187,6 +201,8 @@ export async function runCrack(input: CrackInput): Promise<CrackOutcome> {
     elapsedMs: result.elapsedMs,
     throughput: result.throughput,
     reportLines: lines,
+    // Additive: the UI vault surface reads this; the CLI never does.
+    password: result.password,
   };
 }
 

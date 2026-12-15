@@ -25,6 +25,12 @@ export interface CrackOptions {
    * verification of the same candidates.
    */
   gpu?: boolean;
+  /**
+   * Cooperative cancellation (additive — the CLI passes none). When provided,
+   * the engine checks it at each batch boundary and stops the run early,
+   * reporting `CrackResult.cancelled: true`.
+   */
+  shouldCancel?: () => boolean;
 }
 
 export interface CrackResult {
@@ -33,6 +39,8 @@ export interface CrackResult {
   candidatesTested: number;
   elapsedMs: number;
   throughput: number; // candidates/second
+  /** True when the run stopped early because `shouldCancel()` returned true. */
+  cancelled?: boolean;
 }
 
 /**

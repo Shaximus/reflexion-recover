@@ -12,6 +12,14 @@ export interface JobResultSummary {
   found: boolean;
   candidatesTested?: number;
   elapsedMs?: number;
+  /** Candidates per second (crack). */
+  throughput?: number;
+  passwordRecovered?: boolean;
+  mnemonicRecovered?: boolean;
+  /** Detected wallet type from the crack pre-flight detection. */
+  walletType?: string;
+  /** Pre-flight detection confidence, 0..1 (crack). */
+  detected?: number;
   addresses?: string[];
   note?: string;
 }

@@ -6,6 +6,7 @@ import { SseBroadcaster } from "./jobs/broadcaster.js";
 import { JobService } from "./jobs/runner.js";
 import { SecretVault } from "./secrets/vault.js";
 import { seedRecoverRunner } from "./adapters/seed-recover.js";
+import { crackRunner } from "./adapters/crack.js";
 
 const cfg = loadConfig();
 const registry = new JobRegistry(cfg.sessionDir);
@@ -14,6 +15,7 @@ const broadcaster = new SseBroadcaster();
 const vault = new SecretVault();
 const svc = new JobService(registry, broadcaster, cfg.sessionDir, (jobId, s) => vault.set(jobId, s.name, s.value));
 svc.register(seedRecoverRunner);
+svc.register(crackRunner);
 const app = createApp(cfg, { jobsService: svc, broadcaster, vault });
 
 serve({ fetch: app.fetch, port: cfg.port, hostname: cfg.host }, (info) => {

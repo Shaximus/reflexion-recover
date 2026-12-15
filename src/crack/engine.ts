@@ -221,6 +221,10 @@ export function normalizeOptions(
  * Run a single cracking attempt against a wallet, verifying candidate
  * passwords from the profile until one matches (or the range is exhausted).
  *
+ * Cooperative cancellation: when `options.shouldCancel` is provided and
+ * returns true, the run stops at the next batch boundary and the result
+ * carries `cancelled: true` (never `found: true` from that break).
+ *
  * @param options cracking options (wallet file, profile file, worker count, ...)
  * @param plugin  the wallet plugin — the sole verification oracle
  * @returns       CrackResult; `found` is true only on a verified match
@@ -350,10 +354,18 @@ export async function crack(
   let found = false;
   let password: string | null = null;
   let newSinceCheckpoint = 0;
+  let cancelled = false;
 
   try {
     // 6. Main loop: pull a batch, verify, stop on first match.
     while (tested < cfg.maxCandidates) {
+      // Cooperative cancellation: checked at each batch boundary (never mid-
+      // batch), so a cancelled run stops cleanly at a batch edge.
+      if (options.shouldCancel?.() === true) {
+        cancelled = true;
+        break;
+      }
+
       const remaining = cfg.maxCandidates - tested;
       const effSize = Math.min(cfg.batchSize, remaining);
       if (effSize <= 0) break;
@@ -420,6 +432,7 @@ export async function crack(
       candidatesTested: tested,
       elapsedMs,
       throughput,
+      cancelled,
     };
   } finally {
     // 8. Always tear the worker pool down (found, exhausted, or error).

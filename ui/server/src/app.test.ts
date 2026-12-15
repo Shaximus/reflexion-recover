@@ -33,8 +33,16 @@ describe("GET /api/health", () => {
 });
 
 describe("GET /api/commands", () => {
-  it("lists registered job capabilities from JobService", async () => {
+  it("serves manifest sync entries plus only REGISTERED job entries", async () => {
     const { cfg, svc, deps } = compose();
+    // A runner registered under a manifest job id appears; "test-cap" is not
+    // in the manifest, so it is never advertised.
+    svc.register({
+      capability: "seed-recover",
+      async run(_ctx: JobContext): Promise<JobOutcome> {
+        return { status: "not-found", summary: { found: false } };
+      },
+    });
     svc.register({
       capability: "test-cap",
       async run(_ctx: JobContext): Promise<JobOutcome> {
@@ -44,8 +52,24 @@ describe("GET /api/commands", () => {
     const app = createApp(cfg, deps);
     const res = await app.request("/api/commands");
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { commands: { id: string; label: string; mode: string }[] };
-    expect(body.commands).toEqual([{ id: "test-cap", label: "test-cap", mode: "job" }]);
+    const body = (await res.json()) as {
+      commands: { id: string; label: string; mode: string; endpoint: string }[];
+    };
+    expect(body.commands.map((cmd) => ({ id: cmd.id, mode: cmd.mode, endpoint: cmd.endpoint }))).toEqual([
+      { id: "seed-recover", mode: "job", endpoint: "/api/jobs" },
+      { id: "intake", mode: "sync", endpoint: "/api/intake" },
+      { id: "identify", mode: "sync", endpoint: "/api/sync/identify" },
+      { id: "decrypt", mode: "sync", endpoint: "/api/sync/decrypt" },
+    ]);
+  });
+
+  it("advertises no job entries when no job runners are registered", async () => {
+    const { cfg, deps } = compose();
+    const app = createApp(cfg, deps);
+    const res = await app.request("/api/commands");
+    const body = (await res.json()) as { commands: { id: string; mode: string }[] };
+    expect(body.commands.map((cmd) => cmd.id)).toEqual(["intake", "identify", "decrypt"]);
+    expect(body.commands.every((cmd) => cmd.mode === "sync")).toBe(true);
   });
 });
 
