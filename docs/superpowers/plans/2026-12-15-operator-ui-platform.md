@@ -1776,7 +1776,7 @@ export default { plugins: { tailwindcss: {}, autoprefixer: {} } };
 @tailwind utilities;
 ```
 
-Scripts: `ui:dev:client` = `vite --config ui/client/vite.config.ts`; extend `ui:build` = `tsup --config ui/server/tsup.config.ts && vite build --config ui/client/vite.config.ts`; extend `ui:typecheck` = `tsc -p ui/server --noEmit && tsc -p ui/client --noEmit`. Add `ui/client/dist/` is already gitignored (Task 1).
+Scripts: `ui:dev:client` = `vite --config ui/client/vite.config.ts`; extend `ui:build` = `tsup --config ui/server/tsup.config.ts && vite build --config ui/client/vite.config.ts`; extend `ui:typecheck` = `tsc -p ui/server --noEmit && tsc -p ui/client --noEmit`. ALSO FIX (Task 1 review carry-forward): `ui:start` must become `node ui/server/dist/index.js` — tsup's single entry (ui/server/src/index.ts) emits index.js, so the current `ui-server.js` target is broken; verify with the Step 6 smoke. `ui/client/dist/` is already gitignored (Task 1).
 
 - [ ] **Step 2: Write the API client + SSE hook**
 
