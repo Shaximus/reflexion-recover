@@ -97,9 +97,9 @@ afterEach(() => {
 });
 
 describe("CLI surface — secret input options (task S)", () => {
-  it("registers the file/stdin options on all three commands; direct flag now optional; count stays 11", () => {
+  it("registers the file/stdin options on all three commands; direct flag now optional; program count is 12 (task F added artifacts)", () => {
     const program = buildProgram();
-    expect(program.commands).toHaveLength(11);
+    expect(program.commands).toHaveLength(12);
 
     const expectations: Array<[string, string]> = [
       ["path-scan", "mnemonic"],
