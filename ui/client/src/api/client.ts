@@ -1,5 +1,12 @@
 export interface JobProgressDTO { examined?: number; valid?: number; verified?: number; elapsedMs?: number }
-export interface JobResultDTO { found: boolean; candidatesTested?: number; elapsedMs?: number; addresses?: string[]; note?: string }
+// Mirrors the server's JobResultSummary (ui/server/src/types.ts): the M1
+// fields plus the crack adapter's meta (throughput, recovery flags, detection).
+export interface JobResultDTO {
+  found: boolean; candidatesTested?: number; elapsedMs?: number;
+  throughput?: number; passwordRecovered?: boolean; mnemonicRecovered?: boolean;
+  walletType?: string; detected?: number;
+  addresses?: string[]; note?: string;
+}
 export interface JobDTO {
   jobId: string; capability: string; status: string;
   createdAt: string; updatedAt: string;

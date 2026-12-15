@@ -3,6 +3,9 @@ import { getManifest } from "./api/client";
 import type { ManifestCommandDTO } from "./api/client";
 import { DashboardPage } from "./pages/DashboardPage";
 import { JobsPage } from "./pages/JobsPage";
+import { IntakePage } from "./pages/IntakePage";
+import { IdentifyPage } from "./pages/IdentifyPage";
+import { CrackPage } from "./pages/CrackPage";
 
 function ComingSoonCard({ id }: { id: string }) {
   return (
@@ -20,8 +23,8 @@ function ComingSoonCard({ id }: { id: string }) {
  * dependency. The manifest is fetched on mount; on failure the sidebar shows
  * Dashboard | Jobs only plus a warning line.
  *
- * Tasks 7-8 wire the pipeline pages into renderView below by adding imports
- * and `case` entries; ids without a page render the placeholder card.
+ * Task 7 wired intake/identify/crack; Task 8 wires the rest (decrypt, report,
+ * wipe). Ids without a page render the placeholder card.
  */
 export default function App() {
   const [view, setView] = useState<string>("dashboard");
@@ -56,7 +59,13 @@ export default function App() {
         return <DashboardPage commands={commands} onOpenCommand={openCommand} onOpenJob={openJob} />;
       case "jobs":
         return <JobsPage initialSelectedJobId={selectedJobId ?? undefined} />;
-      // Tasks 7-8 add pipeline page cases here (intake, identify, crack, decrypt, report, wipe).
+      case "intake":
+        return <IntakePage />;
+      case "identify":
+        return <IdentifyPage />;
+      case "crack":
+        return <CrackPage />;
+      // Task 8 adds the remaining pipeline page cases (decrypt, report, wipe).
       default:
         return <ComingSoonCard id={view} />;
     }
