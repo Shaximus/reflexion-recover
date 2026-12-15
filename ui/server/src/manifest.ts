@@ -2,9 +2,9 @@
 // surfaces. `/api/commands` (routes/health.ts) serves: manifest entries whose
 // mode is "sync", PLUS job entries whose id has a registered runner in
 // JobService — the manifest never advertises a job capability that isn't
-// registered. Eleven entries: the M2 operator surface plus three M3
-// recovery-suite capabilities (passphrase-crack, brain-crack, key-forensics
-// jobs; solana sync).
+// registered. Thirteen entries: the M2 operator surface plus five M3
+// recovery-suite capabilities (passphrase-crack, brain-crack, key-forensics,
+// artifacts, forensics jobs; solana sync).
 
 export interface CapabilityManifestEntry {
   id: string;
@@ -25,4 +25,6 @@ export const CAPABILITY_MANIFEST: CapabilityManifestEntry[] = [
   { id: "brain-crack", label: "Brain Crack", mode: "job", endpoint: "/api/jobs" },
   { id: "key-forensics", label: "Key Forensics", mode: "job", endpoint: "/api/jobs" },
   { id: "solana", label: "Solana Import", mode: "sync", endpoint: "/api/sync/solana" },
+  { id: "artifacts", label: "Artifacts Scan", mode: "job", endpoint: "/api/jobs" },
+  { id: "forensics", label: "Forensics Carve", mode: "job", endpoint: "/api/jobs" },
 ];

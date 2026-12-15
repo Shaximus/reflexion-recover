@@ -11,6 +11,8 @@ import { wipeRunner } from "./adapters/wipe.js";
 import { passphraseCrackRunner } from "./adapters/passphrase-crack.js";
 import { brainCrackRunner } from "./adapters/brain-crack.js";
 import { keyForensicsRunner } from "./adapters/key-forensics.js";
+import { artifactsRunner } from "./adapters/artifacts.js";
+import { forensicsRunner } from "./adapters/forensics.js";
 
 const cfg = loadConfig();
 const registry = new JobRegistry(cfg.sessionDir);
@@ -30,6 +32,8 @@ svc.register(wipeRunner);
 svc.register(passphraseCrackRunner);
 svc.register(brainCrackRunner);
 svc.register(keyForensicsRunner);
+svc.register(artifactsRunner);
+svc.register(forensicsRunner);
 const app = createApp(cfg, { jobsService: svc, broadcaster, vault });
 
 serve({ fetch: app.fetch, port: cfg.port, hostname: cfg.host }, (info) => {

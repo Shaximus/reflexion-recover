@@ -29,6 +29,14 @@ export interface JobResultSummary {
   address?: string;
   /** Skipped out-of-range keys (brain-crack). */
   invalidKeysSkipped?: number;
+  /** Secret hits found (artifacts job). */
+  hitCount?: number;
+  /** Files the artifacts scan covered (artifacts job). */
+  scannedFileCount?: number;
+  /** Wallet fragments carved (forensics job). */
+  candidateCount?: number;
+  /** Directory holding recovered/carved secret FILES (artifacts/forensics). */
+  outputDir?: string;
   note?: string;
 }
 
