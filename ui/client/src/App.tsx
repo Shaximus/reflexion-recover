@@ -6,16 +6,9 @@ import { JobsPage } from "./pages/JobsPage";
 import { IntakePage } from "./pages/IntakePage";
 import { IdentifyPage } from "./pages/IdentifyPage";
 import { CrackPage } from "./pages/CrackPage";
-
-function ComingSoonCard({ id }: { id: string }) {
-  return (
-    <div className="p-4">
-      <div className="border border-neutral-800 rounded p-4 text-sm text-slate-400">
-        <span className="font-mono text-slate-200">{id}</span> — page coming in M2.5
-      </div>
-    </div>
-  );
-}
+import { DecryptPage } from "./pages/DecryptPage";
+import { ReportPage } from "./pages/ReportPage";
+import { WipePage } from "./pages/WipePage";
 
 /**
  * App shell: manifest-driven sidebar (Dashboard | Jobs | one entry per
@@ -23,8 +16,7 @@ function ComingSoonCard({ id }: { id: string }) {
  * dependency. The manifest is fetched on mount; on failure the sidebar shows
  * Dashboard | Jobs only plus a warning line.
  *
- * Task 7 wired intake/identify/crack; Task 8 wires the rest (decrypt, report,
- * wipe). Ids without a page render the placeholder card.
+ * Every manifest command id now has a page (Task 8 completed the surface).
  */
 export default function App() {
   const [view, setView] = useState<string>("dashboard");
@@ -65,9 +57,14 @@ export default function App() {
         return <IdentifyPage />;
       case "crack":
         return <CrackPage />;
-      // Task 8 adds the remaining pipeline page cases (decrypt, report, wipe).
+      case "decrypt":
+        return <DecryptPage />;
+      case "report":
+        return <ReportPage />;
+      case "wipe":
+        return <WipePage />;
       default:
-        return <ComingSoonCard id={view} />;
+        return null;
     }
   };
 
