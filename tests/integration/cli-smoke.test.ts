@@ -2,7 +2,7 @@
 //
 // OFFLINE ONLY. Exercises the command handlers directly (no process spawn) to
 // prove:
-//   - the program registers all 10 subcommands,
+//   - the program registers all 11 subcommands,
 //   - `recover identify` classifies the synthetic keplr vault as "keplr",
 //   - `recover decrypt` with the correct password + correct expected address
 //     reports CONFIRMED, and — critically (guide §8.4) — the recovered
@@ -78,6 +78,7 @@ describe("recover CLI — smoke", () => {
         "seed-recover",
         "passphrase-crack",
         "path-scan",
+        "brain-crack",
         "decrypt",
         "intake",
         "forensics",
@@ -85,7 +86,7 @@ describe("recover CLI — smoke", () => {
         "wipe",
       ])
     );
-    expect(names).toHaveLength(10);
+    expect(names).toHaveLength(11);
   });
 
   it("identify reports the synthetic vault as keplr", async () => {
