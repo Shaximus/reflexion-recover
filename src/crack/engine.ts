@@ -44,6 +44,7 @@ import {
   type Checkpoint,
 } from "./checkpoint.js";
 import { isHashcatAvailable, runHashcat } from "./hashcat-bridge.js";
+import { yieldToEventLoop } from "../utils/yield-loop.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -417,7 +418,7 @@ export async function crack(
       // bundle where the worker.js sibling is absent) saturates the loop and
       // live counters only arrive after the run ends. One setImmediate per
       // batch (~1000 candidates) is negligible against the batch verify cost.
-      await new Promise<void>((resolve) => setImmediate(resolve));
+      await yieldToEventLoop();
     }
 
     // 7. Final state: write a terminal checkpoint, render the summary.

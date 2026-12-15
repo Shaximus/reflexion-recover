@@ -58,6 +58,7 @@ import {
   type BrainWalletBatchParams,
   type BrainWalletBatchResult,
 } from "./brain-wallet-worker.js";
+import { yieldToEventLoop } from "../utils/yield-loop.js";
 
 import type { PasswordProfile } from "../types/profile.js";
 
@@ -306,7 +307,7 @@ export async function crackBrainWallet(
       // server's SSE broadcaster) can flush progress writes while the run is
       // in flight; in-process verification would otherwise saturate the loop
       // and live counters would only arrive after the run ends.
-      await new Promise<void>((resolve) => setImmediate(resolve));
+      await yieldToEventLoop();
     }
   } finally {
     pool?.terminateAll();
