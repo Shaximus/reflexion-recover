@@ -50,6 +50,11 @@ export interface JobRunner {
   run(ctx: JobContext): Promise<JobOutcome>;
 }
 
+export interface SseEvent {
+  event: string;
+  data: unknown;
+}
+
 export interface UiConfig {
   port: number;
   host: string;
