@@ -16,6 +16,8 @@ export interface JobResultSummary {
   throughput?: number;
   passwordRecovered?: boolean;
   mnemonicRecovered?: boolean;
+  /** Passphrase recovered (passphrase-crack/brain-crack) — the value rides the vault. */
+  passphraseRecovered?: boolean;
   /** Detected wallet type from the crack pre-flight detection. */
   walletType?: string;
   /** Pre-flight detection confidence, 0..1 (crack). */

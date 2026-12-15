@@ -61,6 +61,7 @@ describe("GET /api/commands", () => {
       { id: "identify", mode: "sync", endpoint: "/api/sync/identify" },
       { id: "decrypt", mode: "sync", endpoint: "/api/sync/decrypt" },
       { id: "report", mode: "sync", endpoint: "/api/sync/report" },
+      { id: "solana", mode: "sync", endpoint: "/api/sync/solana" },
     ]);
     expect(body.commands.every((cmd) => cmd.label.length > 0)).toBe(true);
   });
@@ -70,13 +71,13 @@ describe("GET /api/commands", () => {
     const app = createApp(cfg, deps);
     const res = await app.request("/api/commands");
     const body = (await res.json()) as { commands: { id: string; mode: string }[] };
-    expect(body.commands.map((cmd) => cmd.id)).toEqual(["intake", "identify", "decrypt", "report"]);
+    expect(body.commands.map((cmd) => cmd.id)).toEqual(["intake", "identify", "decrypt", "report", "solana"]);
     expect(body.commands.every((cmd) => cmd.mode === "sync")).toBe(true);
   });
 
-  it("serves the full nine-entry manifest once every job runner is registered", async () => {
+  it("serves the full eleven-entry manifest once every job runner is registered", async () => {
     const { cfg, svc, deps } = compose();
-    for (const capability of ["seed-recover", "crack", "wipe", "passphrase-crack", "brain-crack"]) {
+    for (const capability of ["seed-recover", "crack", "wipe", "passphrase-crack", "brain-crack", "key-forensics"]) {
       svc.register({
         capability,
         async run(_ctx: JobContext): Promise<JobOutcome> {
@@ -100,6 +101,8 @@ describe("GET /api/commands", () => {
       { id: "wipe", label: "Secure Wipe", mode: "job", endpoint: "/api/jobs" },
       { id: "passphrase-crack", label: "Passphrase Crack", mode: "job", endpoint: "/api/jobs" },
       { id: "brain-crack", label: "Brain Crack", mode: "job", endpoint: "/api/jobs" },
+      { id: "key-forensics", label: "Key Forensics", mode: "job", endpoint: "/api/jobs" },
+      { id: "solana", label: "Solana Import", mode: "sync", endpoint: "/api/sync/solana" },
     ]);
   });
 });

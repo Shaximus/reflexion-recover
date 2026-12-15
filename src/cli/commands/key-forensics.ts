@@ -95,6 +95,15 @@ export interface KeyForensicsResult {
   message: string;
   /** Number of secret artifacts recovered (0 for not-found results). */
   secretCount: number;
+  /**
+   * ADDITIVE (UI job surface; the CLI ignores it): the recovered secret
+   * artifacts — the same values the reportSecret calls above emit, with the
+   * PRIMARY artifact first per recovery (wif-repair: "wif"; xprv-repair: the
+   * "xprv"/"xpub"; nonce-reuse: "privateKey"; bip85: the derivation path)
+   * followed by supplementary values ("key-hex" etc.). Empty when nothing was
+   * recovered.
+   */
+  secrets?: { name: string; value: string }[];
 }
 
 /** Parse an index spec: "0-4" (inclusive range) or "0,2,3" (list); mixed allowed. */
@@ -146,6 +155,7 @@ function runWifRepair(input: KeyForensicsInput): KeyForensicsResult {
   ctx.logger.info(
     `key-forensics: wif-repair examined ${result.examined} candidate(s), ${result.candidates.length} valid`
   );
+  const secrets: { name: string; value: string }[] = [];
   for (const c of result.candidates) {
     emit(
       `  ${c.compressed ? "compressed" : "uncompressed"} WIF  legacy ${c.addressP2pkh}  segwit ${c.addressP2wpkh}` +
@@ -156,8 +166,15 @@ function runWifRepair(input: KeyForensicsInput): KeyForensicsResult {
     if (c.swappedKeyHex !== undefined) {
       ctx.logger.reportSecret(`  byte-reversed alternative key (hex): ${c.swappedKeyHex}`);
     }
+    // Additive: primary artifact (repaired WIF) first per candidate,
+    // supplementary hex values after — mirrors the reportSecret emissions.
+    secrets.push({ name: "wif", value: c.wif });
+    secrets.push({ name: "key-hex", value: c.keyHex });
+    if (c.swappedKeyHex !== undefined) {
+      secrets.push({ name: "key-hex-swapped", value: c.swappedKeyHex });
+    }
   }
-  return { ok: result.ok, mode: input.mode, message: result.message, secretCount: result.candidates.length };
+  return { ok: result.ok, mode: input.mode, message: result.message, secretCount: result.candidates.length, secrets };
 }
 
 function runXprvRepair(input: KeyForensicsInput): KeyForensicsResult {
@@ -187,14 +204,20 @@ function runXprvRepair(input: KeyForensicsInput): KeyForensicsResult {
   ctx.logger.info(
     `key-forensics: xprv-repair examined ${result.examined} candidate(s), ${result.candidates.length} valid`
   );
+  const secrets: { name: string; value: string }[] = [];
   for (const c of result.candidates) {
     emit(`  ${c.format} (chain code ${c.chainCodeHex.slice(0, 8)}...)`);
     ctx.logger.reportSecret(`  repaired ${c.format}: ${c.extendedKey}`);
     if (c.privateKeyHex !== undefined) {
       ctx.logger.reportSecret(`  private key (hex): ${c.privateKeyHex}`);
     }
+    // Additive: primary artifact (repaired extended key) first per candidate.
+    secrets.push({ name: c.format, value: c.extendedKey });
+    if (c.privateKeyHex !== undefined) {
+      secrets.push({ name: "private-key-hex", value: c.privateKeyHex });
+    }
   }
-  return { ok: result.ok, mode: input.mode, message: result.message, secretCount: result.candidates.length };
+  return { ok: result.ok, mode: input.mode, message: result.message, secretCount: result.candidates.length, secrets };
 }
 
 function runNonceReuse(input: KeyForensicsInput): KeyForensicsResult {
@@ -253,13 +276,16 @@ function runNonceReuse(input: KeyForensicsInput): KeyForensicsResult {
     emit(yellow(message));
     return { ok: false, mode: input.mode, message, secretCount: 0 };
   }
+  const secrets: { name: string; value: string }[] = [];
   for (const rec of report.recoveries) {
     emit(green(`  + recovered key (${rec.verification === "pubkey" ? "verified against pubkey" : "nonce-reuse verified"}) — ${rec.provenance}`));
     ctx.logger.reportSecret(`  recovered private key (hex): ${rec.dHex}`);
+    // Additive: the recovered private key per reused-r group.
+    secrets.push({ name: "privateKey", value: rec.dHex });
   }
   const message = `key-forensics: recovered ${report.recoveries.length} private key(s) from reused nonces`;
   emit(green(message));
-  return { ok: true, mode: input.mode, message, secretCount: report.recoveries.length };
+  return { ok: true, mode: input.mode, message, secretCount: report.recoveries.length, secrets };
 }
 
 function runBip85(input: KeyForensicsInput): KeyForensicsResult {
@@ -335,6 +361,7 @@ function runBip85(input: KeyForensicsInput): KeyForensicsResult {
   const hexBytes = input.hexBytes ?? 32;
 
   emit(gray(`[key-forensics] bip85: apps ${apps.join(",")}, indices ${indices.join(",")} (offline)`));
+  const secrets: { name: string; value: string }[] = [];
   let secretCount = 0;
   for (const app of apps) {
     for (const index of indices) {
@@ -350,6 +377,8 @@ function runBip85(input: KeyForensicsInput): KeyForensicsResult {
         if (d.mnemonicValid === true) emit(gray("    BIP-39 checksum: valid"));
         else if (d.mnemonicValid === false) emit(yellow("    BIP-39 checksum: INVALID (should not happen)"));
         ctx.logger.reportSecret(`    ${d.label}: ${d.secret}`);
+        // Additive: name = the derivation path (unique per app/index).
+        secrets.push({ name: d.path, value: d.secret });
         secretCount++;
       } catch (err) {
         emit(yellow(`  ! app ${app}' index ${index}: ${(err as Error).message}`));
@@ -362,7 +391,7 @@ function runBip85(input: KeyForensicsInput): KeyForensicsResult {
       ? `key-forensics: derived ${secretCount} BIP-85 artifact(s) — printed terminal-only`
       : "key-forensics: no BIP-85 artifacts derived";
   emit(secretCount > 0 ? green(message) : yellow(message));
-  return { ok: secretCount > 0, mode: input.mode, message, secretCount };
+  return { ok: secretCount > 0, mode: input.mode, message, secretCount, secrets };
 }
 
 /** Run the key-forensics command for one mode. */

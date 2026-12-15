@@ -144,6 +144,12 @@ export interface SolanaCommandResult {
   address: string | null;
   /** Whether the base58 private key was emitted to the terminal. */
   privateKeyEmitted: boolean;
+  /**
+   * ADDITIVE (UI sync surface; the CLI ignores it): the base58 private key
+   * when emitted — same value as the terminal-only reportSecret line. UI sync
+   * adapters split it off the response into `secrets` (never persisted).
+   */
+  privateKey?: string | null;
   /** Whether keypair.json was written via --out. */
   written: string | null;
   error?: string;
@@ -184,7 +190,7 @@ export async function runSolana(input: SolanaCommandInput): Promise<SolanaComman
     logger.report(gray(`  wrote keypair.json: ${input.out}`));
   }
 
-  return { ok: true, address, privateKeyEmitted: true, written };
+  return { ok: true, address, privateKeyEmitted: true, privateKey: privateKeyB58, written };
 }
 
 /** Register `recover solana --keypair <file|base58-string> [--out <file>]`. */

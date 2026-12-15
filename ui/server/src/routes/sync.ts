@@ -5,6 +5,7 @@ import { identifyFile } from "../adapters/identify.js";
 import { decryptFile } from "../adapters/decrypt.js";
 import { runReportSync } from "../adapters/report.js";
 import { previewWipe } from "../adapters/wipe.js";
+import { runSolanaSync } from "../adapters/solana.js";
 import type { SecretVault } from "../secrets/vault.js";
 import type { UiConfig } from "../types.js";
 
@@ -23,9 +24,13 @@ const reportSchema = z.object({
   status: z.enum(["recovered", "not_recovered", "in_progress"]).optional(),
 });
 const wipePreviewSchema = z.object({ sessionDir: z.string().min(1).optional() });
+const solanaSchema = z.object({
+  keypair: z.string().min(1),
+  out: z.string().min(1).optional(),
+});
 
 /**
- * Sync identify + decrypt + report + wipe-preview routes. Sync results are
+ * Sync identify + decrypt + report + wipe-preview + solana routes. Sync results are
  * never persisted (no job record, no registry entry), so the decrypt response
  * may carry the recovered mnemonic inline in `secrets` (Cache-Control:
  * no-store); the vault stays job-only. The report response is the ReportResult
@@ -78,6 +83,29 @@ export function syncRoutes(cfg: UiConfig, _opts: { vault?: SecretVault } = {}): 
         status: parsed.data.status,
       });
       return c.json(result);
+    } catch (err) {
+      return c.json({ error: { code: "internal", message: err instanceof Error ? err.message : String(err) } }, 500);
+    }
+  });
+  app.post("/api/sync/solana", async (c) => {
+    const parsed = solanaSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: { code: "bad-request", message: "invalid params" } }, 400);
+    // `out` is a write path — roots-resolved here (400 on escape) BEFORE any
+    // write; the keypair itself may be a path OR a literal secret, a
+    // distinction the adapter resolves (see runSolanaSync's heuristic).
+    let out = parsed.data.out;
+    if (out !== undefined) {
+      const resolvedOut = resolveWithinRoots(cfg.allowedRoots, out);
+      if (!resolvedOut.ok) {
+        return c.json({ error: { code: resolvedOut.reason, message: "path not under allowed roots" } }, 400);
+      }
+      out = resolvedOut.path;
+    }
+    try {
+      const { result, secrets } = await runSolanaSync(cfg, { keypair: parsed.data.keypair, out });
+      // The inline privateKey secret is never persisted (no-store, like decrypt).
+      c.header("Cache-Control", "no-store");
+      return c.json({ result, secrets });
     } catch (err) {
       return c.json({ error: { code: "internal", message: err instanceof Error ? err.message : String(err) } }, 500);
     }
