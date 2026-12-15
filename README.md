@@ -109,6 +109,49 @@ $ recover decrypt tests/fixtures/keplr/test-vault.json --password "..." --expect
 Because the candidate list is *targeted* (behavioral, not blind), a well-profiled
 target is typically low-millions of candidates — cracked in seconds.
 
+## Operator UI
+
+A local web app that operates the toolkit in a browser — **full 14-command
+parity** with the CLI, plus a dashboard and a jobs view with live progress.
+Same engines, same security invariants: offline-only, secrets never persisted.
+
+Quick start (production-style):
+
+```
+npm run ui:build    # build server + client bundle
+npm run ui:start    # serves http://127.0.0.1:4310
+```
+
+Development mode (hot reload; Vite dev server proxies `/api` to the server):
+
+```
+npm run ui:dev:server   # server via tsx on 127.0.0.1:4310
+npm run ui:dev:client   # vite dev server in another terminal
+```
+
+Configuration is **environment-only** (no CLI flags):
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `UI_PORT` | `4310` | Listen port. |
+| `UI_HOST` | `127.0.0.1` | Bind address. Loopback (`127.0.0.1`, `localhost`, `::1`) never requires auth. |
+| `UI_TOKEN` | *(unset)* | Shared secret gating the API when bound to a non-loopback host. |
+| `UI_SESSION_DIR` | `<cwd>/.ui-session` | Job registry / session state directory. |
+| `UI_ALLOWED_ROOTS` | home dir + OS temp dir | Colon-separated allow-list of roots file inputs may resolve inside. |
+| `SYNC_TIMEOUT_MS` | `30000` | Timeout (ms) for synchronous `/api/sync/*` routes; exceeded → `504`. |
+| `UI_CLIENT_DIR` | `<cwd>/ui/client/dist` | Built client bundle served as the static shell. |
+| `UI_WARN_NO_CLIENT` | *(unset)* | Startup-only flag: `0` silences the "client bundle not found — serving API only" warning. |
+
+Exposing beyond loopback (LAN / Tailscale): set `UI_HOST=0.0.0.1` **and**
+`UI_TOKEN=<secret>`. The API (`/api/*`, except `/api/health`) then requires
+`Authorization: Bearer <token>` or `?token=<secret>` (the query form exists
+because EventSource cannot set headers). The static app shell stays ungated
+and prompts for the token on demand. Without a token, a non-loopback bind is
+warned about but served unauthenticated.
+
+For the full UI workflow guide (pipeline pages, jobs & SSE, secrets handling),
+see [`docs/OPERATOR.md`](docs/OPERATOR.md).
+
 ## Development
 
 ```

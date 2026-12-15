@@ -140,3 +140,76 @@ Behavior (guide §8.1):
   emitted to the **terminal** only and is **never** written to the log file,
   report, or returned in result objects (only booleans / non-sensitive metadata
   are returned).
+
+---
+
+## 8. Operator UI
+
+A local web app that operates the same engines in a browser, with **full
+14-command parity** plus a dashboard and a jobs view. All of §4 and §7 apply
+unchanged — the sections above remain the authority for the underlying
+semantics (pipeline §2, report §5, wipe §6); this section covers only what is
+UI-specific.
+
+Quick start and the full environment-variable table are in the README
+(*Operator UI*). In short:
+
+```bash
+npm run ui:build
+npm run ui:start    # http://127.0.0.1:4310
+```
+
+### Dashboard
+
+Shows session info (server health, uptime), active jobs with status, and
+recent results, with links that jump to the matching command page or job.
+
+### Pipeline pages
+
+The §2 pipeline is mirrored page-for-page:
+
+- **intake** — the questionnaire as a form; the profile is copyable at the end.
+- **identify** — wallet-file identification with the same confidence scoring.
+- **crack** — targeted cracking with a **live tested-candidate counter** over
+  SSE and a **cancel** button.
+- **decrypt** — independent re-derivation / confirmation against the expected address.
+- **report** — generates the same Markdown + `.enc` deliverable (§5).
+- **wipe** — **preview first** (a dry-run manifest of what would be destroyed),
+  then an explicit confirm checkbox before the real overwrite-before-unlink (§6).
+
+### Recovery suite pages
+
+The recovery-suite commands each have a page: **passphrase-crack**,
+**brain-crack**, **key-forensics** (wif-repair, xprv-repair, nonce-reuse and
+bip85 modes), **artifacts**, **forensics** (disk-image carve), **solana**, and
+**path-scan**. **seed-recover** is launched from the Jobs page.
+
+### Jobs & live progress
+
+Long-running commands run as jobs on the Jobs page, streamed over SSE. Live
+counters appear where the engines compute them (crack, passphrase-crack,
+brain-crack, key-forensics, seed-recover); artifacts and forensics have no
+progress hooks and ship counter-free. Cancel is available only where the
+engine supports it — crack and seed-recover; every other job runs to
+completion. Progress events carry **counts only**, never candidate strings.
+
+### Secrets discipline in the UI
+
+- Recovered secrets are shown **masked** with reveal/copy buttons, held in a
+  **server-memory vault** for the job's lifetime, and lost on restart — nothing
+  is persisted.
+- Responses that can carry a secret are served with `Cache-Control: no-store`.
+- **artifacts** and **forensics** are the documented exceptions: those commands
+  write results as **bare files** into the output directory (defaulting under
+  the session dir). The pages flag this with a ⚠ warning — files on disk are
+  yours to wipe (§6) like any other session data.
+
+### Token gating when exposed beyond loopback
+
+Bound to loopback (the default), the UI requires no auth. To expose it on a
+LAN or Tailscale, set `UI_HOST` to a non-loopback address **and** set
+`UI_TOKEN`; the API then requires `Authorization: Bearer <token>` or
+`?token=<secret>`, and the app prompts for the token on first 401. The static
+shell stays ungated so the prompt has something to render. Without a token, a
+non-loopback bind is served unauthenticated (with a startup warning) — treat
+that as acceptable only for trusted networks.
