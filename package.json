@@ -9,7 +9,7 @@
     "recover": "dist/index.js"
   },
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && node scripts/build-workers.mjs --outdir dist",
     "dev": "tsx src/index.ts",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -17,7 +17,7 @@
     "gen-fixture": "tsx scripts/generate-test-vault.ts",
     "ui:typecheck": "tsc -p ui/server --noEmit && tsc -p ui/client --noEmit",
     "ui:test": "vitest run --config ui/vitest.config.ts",
-    "ui:build": "tsup --config ui/server/tsup.config.ts && vite build --config ui/client/vite.config.ts",
+    "ui:build": "tsup --config ui/server/tsup.config.ts && node scripts/build-workers.mjs --outdir ui/server/dist && vite build --config ui/client/vite.config.ts",
     "ui:start": "node ui/server/dist/index.js",
     "ui:e2e": "tsx scripts/ui-e2e.ts",
     "ui:dev:server": "tsx ui/server/src/index.ts",
@@ -52,6 +52,7 @@
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^4.7.0",
     "autoprefixer": "^10.7.1",
+    "esbuild": "^0.27.7",
     "hono": "^4.13.27",
     "postcss": "^8.5.35",
     "react": "^18.3.1",

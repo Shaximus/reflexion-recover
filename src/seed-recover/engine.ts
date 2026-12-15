@@ -179,7 +179,7 @@ class SeedWorkerPool {
   private readonly workers: Worker[];
 
   constructor(count: number, params: SeedBatchParams) {
-    const workerUrl = join(dirname(fileURLToPath(import.meta.url)), "worker.js");
+    const workerUrl = join(dirname(fileURLToPath(import.meta.url)), "seed-worker.js");
     // The worker script is a sibling emitted alongside this module. If it is
     // absent (source-only / test runs, or a bundle that does not emit it),
     // throw so the caller degrades to in-process verification rather than
