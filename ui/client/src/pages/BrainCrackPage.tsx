@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { getJob, listProfiles, revealSecrets, startJob } from "../api/client";
+import { listProfiles, startJob } from "../api/client";
 import type { JobDTO, ProfileEntryDTO } from "../api/client";
-import { useJobEvents } from "../api/sse";
 import { FormShell } from "../components/FormShell";
-import { JobProgress } from "../components/JobProgress";
-import { SecretField } from "../components/SecretField";
+import { JobDetailPanel } from "../components/JobDetailPanel";
 import { STATUS_COLOR } from "../components/status-color";
 
 const CUSTOM = "__custom__";
@@ -112,95 +110,14 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
   );
 }
 
-function Detail({ jobId, onDone }: { jobId: string; onDone: (job: JobDTO) => void }) {
-  const live = useJobEvents(jobId, useCallback(onDone, [onDone]));
-  const [job, setJob] = useState<JobDTO | null>(null);
-  const [secrets, setSecrets] = useState<{ name: string; value: string }[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void getJob(jobId)
-      .then(({ job: rec }) => { if (!cancelled) setJob(rec); })
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
-    return () => { cancelled = true; };
-  }, [jobId, live.status]);
-
-  useEffect(() => {
-    setSecrets(null);
-  }, [jobId]);
-
-  const status = live.status ?? job?.status ?? "queued";
-  const isRunning = status === "queued" || status === "running";
-
-  const reveal = async () => {
-    setError(null);
-    try {
-      const res = await revealSecrets(jobId);
-      setSecrets(res.secrets);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
-  };
-
-  // NO cancel button: the brain-crack engine has no cancel seam (see
-  // adapters/brain-crack.ts) — the job runs to completion once started.
-  // Live counters may never arrive mid-run (engine progress is not wired for
-  // this adapter); JobProgress shows its waiting state until terminal.
-
-  const result = live.result ?? job?.result;
-
-  if (job === null && live.status === undefined) {
-    return <div className="text-sm text-slate-400">loading job…</div>;
-  }
-
-  return (
-    <section className="space-y-3 border border-neutral-700 rounded p-3">
-      <div className="flex items-center gap-2">
-        <span className="font-mono text-sm">{job?.capability ?? jobId}</span>
-        <span className={`px-2 py-0.5 text-xs rounded ${STATUS_COLOR[status] ?? "bg-slate-700"}`}>{status}</span>
-        <span className="text-xs text-slate-400">{live.connected ? "live" : "offline"}</span>
-      </div>
-      {isRunning && <JobProgress progress={live.progress ?? job?.progress} />}
-      {job?.error !== undefined && <div className="text-sm text-red-400 font-mono">{job.error}</div>}
-      {error !== null && <div className="text-sm text-red-400">{error}</div>}
-      {result !== undefined && (
-        <div className="text-sm font-mono space-y-0.5">
-          <div>found: {String(result.found)}</div>
-          <div>candidates tested: {result.candidatesTested ?? 0}</div>
-          <div>elapsed: {Math.round((result.elapsedMs ?? 0) / 1000)}s</div>
-          {result.throughput !== undefined && <div>throughput: {Math.round(result.throughput)} cand/s</div>}
-          {result.passphraseRecovered !== undefined && <div>passphrase recovered: {String(result.passphraseRecovered)}</div>}
-          {result.invalidKeysSkipped !== undefined && <div>invalid keys skipped: {result.invalidKeysSkipped}</div>}
-          {result.coin !== undefined && <div>coin: {result.coin}</div>}
-          {result.address !== undefined && <div>address: {result.address}</div>}
-          {(result.note ?? "") !== "" && <div className="text-slate-400">{result.note}</div>}
-        </div>
-      )}
-      {!isRunning && job?.secretAvailable === true && (
-        secrets === null ? (
-          <button className="px-2 py-0.5 text-xs border rounded hover:bg-neutral-800" onClick={() => void reveal()}>
-            reveal passphrase
-          </button>
-        ) : (
-          <div className="space-y-1">
-            {secrets.map((s) => (
-              <SecretField key={s.name} name={s.name} value={s.value} />
-            ))}
-          </div>
-        )
-      )}
-    </section>
-  );
-}
-
 /**
  * Brain-crack page: launcher (oracle address + coin (btc|eth) + profile from
  * /api/profiles or a custom path + GPU toggle defaulting to on for CLI
- * parity) starting a brain-crack job, then the M1 job-detail pattern — SSE
- * live status, NO cancel (the engine has no cancel seam), and on terminal
- * status the engine summary (including invalidKeysSkipped) plus a SecretField
- * reveal for the recovered passphrase.
+ * parity) starting a brain-crack job, then the shared JobDetailPanel (M4 T3) —
+ * SSE live status, NO cancel (the engine has no cancel seam, so the panel
+ * renders no cancel for this capability), and on terminal status the engine
+ * summary (including invalidKeysSkipped) plus a SecretField reveal for the
+ * recovered passphrase.
  */
 export function BrainCrackPage() {
   const [jobs, setJobs] = useState<JobDTO[]>([]);
@@ -241,7 +158,7 @@ export function BrainCrackPage() {
         {selected === null ? (
           <div className="text-sm text-slate-400">start a job or select one to view details</div>
         ) : (
-          <Detail jobId={selected} onDone={onDone} />
+          <JobDetailPanel jobId={selected} onDone={onDone} />
         )}
       </div>
     </div>

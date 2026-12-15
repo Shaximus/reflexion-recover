@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getHealth, getJob, postWipePreview, startJob } from "../api/client";
+import { getHealth, postWipePreview, startJob } from "../api/client";
 import type { JobDTO, WipeManifestDTO, WipeResultDTO } from "../api/client";
-import { useJobEvents } from "../api/sse";
-import { JobProgress } from "../components/JobProgress";
+import { JobDetailPanel } from "../components/JobDetailPanel";
 import { STATUS_COLOR } from "../components/status-color";
 
 function humanBytes(n: number): string {
@@ -26,54 +25,6 @@ interface LastWipeRecord {
   note?: string;
   error?: string;
   manifest: WipeManifestDTO | null;
-}
-
-/**
- * Terminal wipe-job panel. The wipe adapter reports found-as-success: a
- * completed wipe has status "found" with summary { found: true, note:
- * "wiped <N> files (<M> bytes)" }. The note is the human truth and is what
- * gets rendered — the raw found boolean is engine plumbing and never shown.
- * runWipe has no cancel support, so no cancel button ships here.
- * On terminal status the record is handed to the parent (onTerminal), which
- * resets the page for a re-run; this panel then unmounts.
- */
-function WipeJobPanel({ jobId, onTerminal }: { jobId: string; onTerminal: (rec: JobDTO) => void }) {
-  const live = useJobEvents(jobId);
-  const [job, setJob] = useState<JobDTO | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void getJob(jobId)
-      .then(({ job: rec }) => {
-        if (cancelled) return;
-        setJob(rec);
-        if (TERMINAL_STATUSES.includes(rec.status)) onTerminal(rec);
-      })
-      .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : String(e)); });
-    return () => { cancelled = true; };
-  }, [jobId, live.status, onTerminal]);
-
-  const status = live.status ?? job?.status ?? "queued";
-  const isRunning = status === "queued" || status === "running";
-  const result = live.result ?? job?.result;
-
-  return (
-    <section className="space-y-3 border border-neutral-700 rounded p-3">
-      <div className="flex items-center gap-2">
-        <span className="font-mono text-sm">wipe job</span>
-        <span className={`px-2 py-0.5 text-xs rounded ${STATUS_COLOR[status] ?? "bg-slate-700"}`}>{status}</span>
-        <span className="text-xs text-slate-400 font-mono">{jobId.slice(0, 8)}</span>
-        <span className="text-xs text-slate-400">{live.connected ? "live" : "offline"}</span>
-      </div>
-      {isRunning && <JobProgress progress={live.progress ?? job?.progress} />}
-      {job?.error !== undefined && <div className="text-sm text-red-400 font-mono">{job.error}</div>}
-      {error !== null && <div className="text-sm text-red-400">{error}</div>}
-      {!isRunning && result?.note !== undefined && (
-        <div className="text-sm text-emerald-400 font-mono">{result.note}</div>
-      )}
-    </section>
-  );
 }
 
 /**
@@ -107,7 +58,11 @@ export function WipePage() {
   const previewRef = useRef<WipeResultDTO | null>(null);
   useEffect(() => { previewRef.current = preview; }, [preview]);
 
+  // Driven by the shared JobDetailPanel's onDone — the SSE done event carries
+  // the final server record (terminal only). The status guard keeps the old
+  // refetch-based terminal check's contract.
   const handleTerminal = useCallback((rec: JobDTO) => {
+    if (!TERMINAL_STATUSES.includes(rec.status)) return;
     setLastResult({
       jobId: rec.jobId,
       status: rec.status,
@@ -281,7 +236,7 @@ export function WipePage() {
         </section>
       )}
 
-      {jobId !== null && <WipeJobPanel jobId={jobId} onTerminal={handleTerminal} />}
+      <JobDetailPanel jobId={jobId} onDone={handleTerminal} />
     </div>
   );
 }

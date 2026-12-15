@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { cancelJob, listJobs, revealSecrets, startJob } from "../api/client";
+import { listJobs, startJob } from "../api/client";
 import type { JobDTO } from "../api/client";
-import { useJobEvents } from "../api/sse";
-import { JobProgress } from "../components/JobProgress";
-import { SecretField } from "../components/SecretField";
+import { JobDetailPanel } from "../components/JobDetailPanel";
 import { STATUS_COLOR } from "../components/status-color";
 
 type Coin = "btc" | "eth" | "cosmos";
@@ -84,98 +82,15 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
   );
 }
 
-function Detail({ jobId, onDone }: { jobId: string; onDone: (job: JobDTO) => void }) {
-  const live = useJobEvents(jobId, useCallback(onDone, [onDone]));
-  const [job, setJob] = useState<JobDTO | null>(null);
-  const [secrets, setSecrets] = useState<{ name: string; value: string }[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void listJobs()
-      .then(({ jobs }) => {
-        if (!cancelled) setJob(jobs.find((j) => j.jobId === jobId) ?? null);
-      })
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
-    return () => { cancelled = true; };
-  }, [jobId, live.status]);
-
-  useEffect(() => {
-    setSecrets(null);
-  }, [jobId]);
-
-  const status = live.status ?? job?.status ?? "queued";
-  const isRunning = status === "queued" || status === "running";
-
-  const reveal = async () => {
-    setError(null);
-    try {
-      const res = await revealSecrets(jobId);
-      setSecrets(res.secrets);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
-  };
-
-  const cancel = async () => {
-    try {
-      await cancelJob(jobId);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
-  };
-
-  if (job === null && live.status === undefined) {
-    return <div className="text-sm text-slate-400">loading job…</div>;
-  }
-
-  return (
-    <section className="space-y-3 border border-neutral-700 rounded p-3">
-      <div className="flex items-center gap-2">
-        <span className="font-mono text-sm">{job?.capability ?? jobId}</span>
-        <span className={`px-2 py-0.5 text-xs rounded ${STATUS_COLOR[status] ?? "bg-slate-700"}`}>{status}</span>
-        <span className="text-xs text-slate-400">{live.connected ? "live" : "offline"}</span>
-      </div>
-      {isRunning && (
-        <>
-          <JobProgress progress={live.progress ?? job?.progress} />
-          <button className="px-2 py-0.5 text-xs border rounded hover:bg-neutral-800" onClick={() => void cancel()}>
-            cancel
-          </button>
-        </>
-      )}
-      {job?.error !== undefined && <div className="text-sm text-red-400 font-mono">{job.error}</div>}
-      {error !== null && <div className="text-sm text-red-400">{error}</div>}
-      {(live.result ?? job?.result) !== undefined && (
-        <div className="text-sm font-mono">
-          <div>found: {String((live.result ?? job?.result)?.found)}</div>
-          <div>candidates tested: {(live.result ?? job?.result)?.candidatesTested ?? 0}</div>
-          <div>elapsed: {Math.round(((live.result ?? job?.result)?.elapsedMs ?? 0) / 1000)}s</div>
-          {((live.result ?? job?.result)?.addresses ?? []).map((a) => (
-            <div key={a} className="break-all text-emerald-400">{a}</div>
-          ))}
-          {((live.result ?? job?.result)?.note ?? "") !== "" && (
-            <div className="text-slate-400">{(live.result ?? job?.result)?.note}</div>
-          )}
-        </div>
-      )}
-      {!isRunning && job?.secretAvailable === true && (
-        secrets === null ? (
-          <button className="px-2 py-0.5 text-xs border rounded hover:bg-neutral-800" onClick={() => void reveal()}>
-            reveal secrets
-          </button>
-        ) : (
-          <div className="space-y-1">
-            {secrets.map((s) => (
-              <SecretField key={s.name} name={s.name} value={s.value} />
-            ))}
-          </div>
-        )
-      )}
-    </section>
-  );
-}
-
+/**
+ * Jobs view: launcher (seed-recover) + the full job list; the Detail column
+ * is the shared JobDetailPanel (M4 T3) — arbitrary capabilities, so the
+ * cancel button follows the panel's CANCELLABLE_CAPABILITIES (crack,
+ * seed-recover) instead of the old always-shown cancel, and the result
+ * summary is the panel's per-capability map (unknown capabilities fall back
+ * to the generic found/counters/note rendering this page used). The manifest
+ * deep link (initialSelectedJobId) is unchanged.
+ */
 export function JobsPage({ initialSelectedJobId }: { initialSelectedJobId?: string } = {}) {
   const [jobs, setJobs] = useState<JobDTO[]>([]);
   const [selected, setSelected] = useState<string | null>(initialSelectedJobId ?? null);
@@ -219,7 +134,7 @@ export function JobsPage({ initialSelectedJobId }: { initialSelectedJobId?: stri
         {selected === null ? (
           <div className="text-sm text-slate-400">select a job to view details</div>
         ) : (
-          <Detail jobId={selected} onDone={onDone} />
+          <JobDetailPanel jobId={selected} onDone={onDone} />
         )}
       </div>
     </div>
