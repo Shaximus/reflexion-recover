@@ -175,4 +175,43 @@ describe("crack() — single-threaded, deterministic", () => {
     expect(run2.candidatesTested).toBeGreaterThanOrEqual(run1.candidatesTested);
     expect(run2.candidatesTested).toBeLessThanOrEqual(150);
   });
+
+  it("survives a plugin whose hashcatLine() throws — CPU path still finds the password", async () => {
+    // The GPU fast-path is purely additive: a throwing hashcatLine() must not
+    // reject crack(). Falls through to the CPU path, which finds the target
+    // (direct_guesses => candidate #1).
+    const { test_password } = loadAnswers();
+    let hashcatLineCalls = 0;
+    const throwingPlugin = Object.assign(
+      Object.create(Object.getPrototypeOf(plugin)),
+      {
+        ...plugin,
+        hashcatLine(): { mode: number; line: string } | null {
+          hashcatLineCalls++;
+          throw new Error("hashcatLine boom");
+        },
+      }
+    );
+    const profile = makeProfile({ direct_guesses: [test_password] });
+    const profileFile = writeProfile("gpu-throw.json", profile);
+
+    const result = await crack(
+      {
+        walletFile: FIXTURE,
+        profileFile,
+        workers: 1,
+        batchSize: 100,
+        maxCandidates: 5000,
+        checkpointInterval: 1000,
+        resumeFrom: join(dir, "cp-gpu-throw.json"),
+      },
+      throwingPlugin
+    );
+
+    // GPU block ran only when hashcat is installed on this host; the contract
+    // either way is a completed, correct CPU-path crack.
+    expect(hashcatLineCalls).toBeLessThanOrEqual(1);
+    expect(result.found).toBe(true);
+    expect(result.password).toBe(test_password);
+  });
 });

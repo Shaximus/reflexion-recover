@@ -276,50 +276,61 @@ export async function crack(
   const startMs = Date.now();
   let gpuCandidates: string[] | null = null;
   if (cfg.gpu && plugin.hashcatLine && isHashcatAvailable()) {
-    const hc = plugin.hashcatLine(params);
-    if (hc) {
-      // Materialize the remaining candidates (targeted recovery = bounded list).
-      const allCandidates: string[] = [];
-      const gpuMax = cfg.maxCandidates - alreadyTested;
-      for (let i = 0; i < gpuMax; i++) {
-        const next = await gen.next();
-        if (next.done) break;
-        allCandidates.push(next.value);
-      }
-
-      if (allCandidates.length > 0) {
-        const gpuResult = await runHashcat(
-          hc.mode,
-          hc.line,
-          allCandidates,
-          600_000 // 10 minute timeout for the full GPU run
-        );
-
-        if (gpuResult !== null && plugin.verify(gpuResult, params).found) {
-          // hashcat found it AND the plugin confirmed — report immediately.
-          const testedNow = alreadyTested + allCandidates.length;
-          const elapsedMs = Date.now() - startMs;
-          writeCheckpoint(checkpointPath, {
-            candidatesTested: testedNow,
-            profileFile: cfg.profileFile,
-            walletFile: cfg.walletFile,
-            updatedAt: new Date().toISOString(),
-            done: true,
-          });
-          return {
-            found: true,
-            password: gpuResult,
-            candidatesTested: testedNow,
-            elapsedMs,
-            throughput:
-              elapsedMs > 0 ? testedNow / (elapsedMs / 1000) : testedNow,
-          };
+    // The whole GPU attempt is exception-proof: the GPU is purely additive,
+    // so any throw (e.g. from plugin.hashcatLine) must fall through to the
+    // CPU path, never reject crack().
+    try {
+      const hc = plugin.hashcatLine(params);
+      if (hc) {
+        // Materialize the remaining candidates (targeted recovery = bounded list).
+        const allCandidates: string[] = [];
+        const gpuMax = cfg.maxCandidates - alreadyTested;
+        for (let i = 0; i < gpuMax; i++) {
+          const next = await gen.next();
+          if (next.done) break;
+          allCandidates.push(next.value);
         }
 
-        // GPU miss: the generator is exhausted (we pulled everything), so the
-        // CPU loop below must consume this same list rather than the generator.
+        // Hand the materialized list to the CPU path BEFORE the GPU run: if
+        // anything below throws, the CPU loop still verifies this same list
+        // instead of re-pulling an exhausted generator.
         gpuCandidates = allCandidates;
+
+        if (allCandidates.length > 0) {
+          const gpuResult = await runHashcat(
+            hc.mode,
+            hc.line,
+            allCandidates,
+            600_000 // 10 minute timeout for the full GPU run
+          );
+
+          if (gpuResult !== null && plugin.verify(gpuResult, params).found) {
+            // hashcat found it AND the plugin confirmed — report immediately.
+            const testedNow = alreadyTested + allCandidates.length;
+            const elapsedMs = Date.now() - startMs;
+            writeCheckpoint(checkpointPath, {
+              candidatesTested: testedNow,
+              profileFile: cfg.profileFile,
+              walletFile: cfg.walletFile,
+              updatedAt: new Date().toISOString(),
+              done: true,
+            });
+            return {
+              found: true,
+              password: gpuResult,
+              candidatesTested: testedNow,
+              elapsedMs,
+              throughput:
+                elapsedMs > 0 ? testedNow / (elapsedMs / 1000) : testedNow,
+            };
+          }
+        }
+        // GPU miss: fall through — the CPU loop below consumes gpuCandidates
+        // rather than the (exhausted) generator.
       }
+    } catch {
+      // GPU exception: gpuCandidates holds whatever was materialized before
+      // the throw (or null) and the CPU path continues unchanged.
     }
   }
 
