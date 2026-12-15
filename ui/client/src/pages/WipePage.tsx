@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getHealth, getJob, postWipePreview, startJob } from "../api/client";
-import type { JobDTO, WipeResultDTO } from "../api/client";
+import type { JobDTO, WipeManifestDTO, WipeResultDTO } from "../api/client";
 import { useJobEvents } from "../api/sse";
 import { JobProgress } from "../components/JobProgress";
 import { STATUS_COLOR } from "../components/status-color";
@@ -13,14 +13,31 @@ function humanBytes(n: number): string {
   return `${i === 0 ? v : v.toFixed(1)} ${units[i] ?? ""}`.trim();
 }
 
+const TERMINAL_STATUSES = ["found", "failed", "cancelled"];
+
+/**
+ * Persistent record of the most recent terminal wipe job, kept across the
+ * re-run reset so the operator is not punished with amnesia: the note/error
+ * and a snapshot of the pre-wipe manifest survive jobId being cleared.
+ */
+interface LastWipeRecord {
+  jobId: string;
+  status: string;
+  note?: string;
+  error?: string;
+  manifest: WipeManifestDTO | null;
+}
+
 /**
  * Terminal wipe-job panel. The wipe adapter reports found-as-success: a
  * completed wipe has status "found" with summary { found: true, note:
  * "wiped <N> files (<M> bytes)" }. The note is the human truth and is what
  * gets rendered — the raw found boolean is engine plumbing and never shown.
  * runWipe has no cancel support, so no cancel button ships here.
+ * On terminal status the record is handed to the parent (onTerminal), which
+ * resets the page for a re-run; this panel then unmounts.
  */
-function WipeJobPanel({ jobId }: { jobId: string }) {
+function WipeJobPanel({ jobId, onTerminal }: { jobId: string; onTerminal: (rec: JobDTO) => void }) {
   const live = useJobEvents(jobId);
   const [job, setJob] = useState<JobDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,10 +45,14 @@ function WipeJobPanel({ jobId }: { jobId: string }) {
   useEffect(() => {
     let cancelled = false;
     void getJob(jobId)
-      .then(({ job: rec }) => { if (!cancelled) setJob(rec); })
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+      .then(({ job: rec }) => {
+        if (cancelled) return;
+        setJob(rec);
+        if (TERMINAL_STATUSES.includes(rec.status)) onTerminal(rec);
+      })
+      .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : String(e)); });
     return () => { cancelled = true; };
-  }, [jobId, live.status]);
+  }, [jobId, live.status, onTerminal]);
 
   const status = live.status ?? job?.status ?? "queued";
   const isRunning = status === "queued" || status === "running";
@@ -61,6 +82,14 @@ function WipeJobPanel({ jobId }: { jobId: string }) {
  * (POST /api/sync/wipe-preview) renders the manifest with a dry-run badge and
  * warning styling; the real wipe needs a double-confirm checkbox, then runs
  * as a wipe job (SSE progress, no cancel).
+ *
+ * Re-run reset: when the job reaches a terminal status (found/failed/
+ * cancelled) the page clears jobId, preview and understood so the action
+ * block (checkbox + wipe-for-real) is available again for a new preview +
+ * wipe. Amnesia is prevented by a `lastResult` snapshot: the terminal job's
+ * note/error plus a copy of the pre-wipe manifest (from the still-mounted
+ * preview at terminal time) are moved into state that survives the reset and
+ * render as a static "last wipe" card below the form.
  */
 export function WipePage() {
   const [sessionDir, setSessionDir] = useState("");
@@ -71,6 +100,25 @@ export function WipePage() {
   const [busyStart, setBusyStart] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lastResult, setLastResult] = useState<LastWipeRecord | null>(null);
+
+  // Mirrors the preview so the terminal handler can snapshot the manifest
+  // without re-creating onTerminal on every preview change.
+  const previewRef = useRef<WipeResultDTO | null>(null);
+  useEffect(() => { previewRef.current = preview; }, [preview]);
+
+  const handleTerminal = useCallback((rec: JobDTO) => {
+    setLastResult({
+      jobId: rec.jobId,
+      status: rec.status,
+      note: rec.result?.note,
+      error: rec.error,
+      manifest: previewRef.current?.manifest ?? null,
+    });
+    setJobId(null);
+    setPreview(null);
+    setUnderstood(false);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -200,7 +248,35 @@ export function WipePage() {
         </section>
       )}
 
-      {jobId !== null && <WipeJobPanel jobId={jobId} />}
+      {lastResult !== null && (
+        <section className="space-y-3 border border-neutral-700 rounded p-3">
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-sm">last wipe</span>
+            <span className={`px-2 py-0.5 text-xs rounded ${STATUS_COLOR[lastResult.status] ?? "bg-slate-700"}`}>{lastResult.status}</span>
+            <span className="text-xs text-slate-400 font-mono">{lastResult.jobId.slice(0, 8)}</span>
+          </div>
+          {lastResult.error !== undefined && <div className="text-sm text-red-400 font-mono">{lastResult.error}</div>}
+          {lastResult.note !== undefined && <div className="text-sm text-emerald-400 font-mono">{lastResult.note}</div>}
+          {lastResult.manifest !== null && (
+            <div className="space-y-1">
+              <div className="text-xs text-slate-400">
+                pre-wipe manifest (inventory of what the completed job shredded):{" "}
+                <span className="font-mono break-all">{lastResult.manifest.dir}</span>
+              </div>
+              <ul className="max-h-64 overflow-auto border border-neutral-800 rounded bg-neutral-900 divide-y divide-neutral-800">
+                {lastResult.manifest.files.map((f) => (
+                  <li key={f.relativePath} className="flex items-center justify-between gap-2 px-2 py-1 text-xs font-mono">
+                    <span className="break-all">{f.relativePath}</span>
+                    <span className="text-slate-400 shrink-0">{humanBytes(f.size)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
+
+      {jobId !== null && <WipeJobPanel jobId={jobId} onTerminal={handleTerminal} />}
     </div>
   );
 }

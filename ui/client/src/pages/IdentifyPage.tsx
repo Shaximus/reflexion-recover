@@ -57,6 +57,11 @@ export function IdentifyPage() {
 
       {result !== null && (
         <section className="space-y-3 border border-neutral-700 rounded p-3">
+          {/* The sync DTO signals failure inline (ok:false + error), not via
+              HTTP status — surface it before the detection details. */}
+          {result.ok === false && (
+            <div className="text-sm text-red-400 font-mono">{result.error ?? "identify failed"}</div>
+          )}
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <Badge on={result.detected} onLabel="detected" offLabel="not detected" />
             <span className="font-mono">{result.type}</span>

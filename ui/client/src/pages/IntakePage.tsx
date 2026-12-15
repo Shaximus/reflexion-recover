@@ -164,7 +164,7 @@ export function IntakePage() {
             value={profileName}
             onChange={(e) => setProfileName(e.target.value)}
           />
-          <div className="text-xs text-slate-400">letters, digits, "-" and "_" only, max 64 characters</div>
+          <div className="text-xs text-slate-400">letters, digits, "-" and "_" only, max 64 characters (pattern: <span className="font-mono">{"^[A-Za-z0-9_-]{1,64}$"}</span>)</div>
         </div>
       </FormShell>
 
