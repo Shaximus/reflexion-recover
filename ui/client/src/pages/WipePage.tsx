@@ -3,15 +3,7 @@ import { getHealth, getJob, postWipePreview, startJob } from "../api/client";
 import type { JobDTO, WipeResultDTO } from "../api/client";
 import { useJobEvents } from "../api/sse";
 import { JobProgress } from "../components/JobProgress";
-
-const STATUS_COLOR: Record<string, string> = {
-  queued: "bg-slate-700",
-  running: "bg-blue-600",
-  found: "bg-emerald-600",
-  failed: "bg-red-600",
-  cancelled: "bg-slate-500",
-  interrupted: "bg-slate-500",
-};
+import { STATUS_COLOR } from "../components/status-color";
 
 function humanBytes(n: number): string {
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -104,13 +96,25 @@ export function WipePage() {
     }
   };
 
+  // The preview manifest describes the directory it was generated for: if the
+  // operator edits the target afterwards, the stale card must go with it.
+  const onDirChange = (value: string) => {
+    setSessionDir(value);
+    if (preview !== null) {
+      setPreview(null);
+      setUnderstood(false);
+    }
+  };
+
+  // The manifest is NOT stale on wipe start — it is the pre-wipe inventory of
+  // exactly what got shredded, so it stays on screen through the job's
+  // lifecycle (review: terminal state must render summary.note + manifest).
   const startWipe = async () => {
     setBusyStart(true);
     setError(null);
     try {
       const { job } = await startJob("wipe", target.length > 0 ? { sessionDir: target } : {});
       setJobId(job.jobId);
-      setPreview(null);
       setUnderstood(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -134,7 +138,7 @@ export function WipePage() {
             className={inputCls}
             placeholder={defaultDir ?? "/path/to/session/dir"}
             value={sessionDir}
-            onChange={(e) => setSessionDir(e.target.value)}
+            onChange={(e) => onDirChange(e.target.value)}
           />
           {defaultDir !== null && (
             <div className="text-xs text-slate-400">server default: <span className="font-mono">{defaultDir}</span></div>
@@ -161,9 +165,15 @@ export function WipePage() {
             <span className="text-xs text-slate-400 font-mono break-all">{preview.manifest.dir}</span>
           </div>
           {preview.error !== undefined && <div className="text-sm text-red-400 font-mono">{preview.error}</div>}
-          <div className="text-sm font-semibold text-amber-400">
-            ⚠ this directory and its contents will be shredded
-          </div>
+          {jobId === null ? (
+            <div className="text-sm font-semibold text-amber-400">
+              ⚠ this directory and its contents will be shredded
+            </div>
+          ) : (
+            <div className="text-sm text-slate-400">
+              wipe job started below — this manifest is the pre-wipe inventory of the targeted files
+            </div>
+          )}
           <ul className="max-h-64 overflow-auto border border-neutral-800 rounded bg-neutral-900 divide-y divide-neutral-800">
             {preview.manifest.files.map((f) => (
               <li key={f.relativePath} className="flex items-center justify-between gap-2 px-2 py-1 text-xs font-mono">
@@ -172,19 +182,21 @@ export function WipePage() {
               </li>
             ))}
           </ul>
-          <div className="space-y-2 border-t border-neutral-800 pt-2">
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
-              I understand this shreds the session directory
-            </label>
-            <button
-              className="px-3 py-1 text-sm rounded bg-red-700 hover:bg-red-600 disabled:opacity-50"
-              disabled={!understood || busyStart}
-              onClick={() => void startWipe()}
-            >
-              {busyStart ? "starting…" : "wipe for real"}
-            </button>
-          </div>
+          {jobId === null && (
+            <div className="space-y-2 border-t border-neutral-800 pt-2">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
+                I understand this shreds the session directory
+              </label>
+              <button
+                className="px-3 py-1 text-sm rounded bg-red-700 hover:bg-red-600 disabled:opacity-50"
+                disabled={!understood || busyStart}
+                onClick={() => void startWipe()}
+              >
+                {busyStart ? "starting…" : "wipe for real"}
+              </button>
+            </div>
+          )}
         </section>
       )}
 

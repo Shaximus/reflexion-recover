@@ -7,7 +7,8 @@ import { FormShell } from "../components/FormShell";
  * Report page: builds a session report via POST /api/sync/report. The
  * markdown is the deliverable, rendered verbatim in a scrollable <pre> — no
  * markdown rendering library in M2 (styling arrives in M4). Download is a
- * client-side Blob save named report-<timestamp>.<format>.
+ * client-side Blob save of the markdown, always named report-<timestamp>.md;
+ * a server-side PDF (when produced) lands in the session directory.
  */
 export function ReportPage() {
   const [sessionDir, setSessionDir] = useState("");
@@ -49,14 +50,16 @@ export function ReportPage() {
     }
   };
 
+  // The API response always carries markdown only. A PDF, when the server can
+  // produce one, is written to the session dir server-side — so the download
+  // button always saves .md rather than handing out markdown wearing a .pdf hat.
   const download = () => {
     if (result === null) return;
-    const ext = result.format === "pdf" ? "pdf" : "md";
-    const blob = new Blob([result.markdown], { type: ext === "pdf" ? "application/pdf" : "text/markdown" });
+    const blob = new Blob([result.markdown], { type: "text/markdown" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `report-${new Date().toISOString().replace(/[:.]/g, "-")}.${ext}`;
+    a.download = `report-${new Date().toISOString().replace(/[:.]/g, "-")}.md`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -92,6 +95,9 @@ export function ReportPage() {
             <option value="md">markdown (.md)</option>
             <option value="pdf">pdf (.pdf)</option>
           </select>
+          <div className="text-xs text-slate-400">
+            a pdf request converts server-side; the resulting pdf (when produced) is written to the session directory — the download button always saves markdown (.md)
+          </div>
         </div>
         <div className="space-y-1">
           <div className="text-sm text-slate-400">protection password (optional):</div>

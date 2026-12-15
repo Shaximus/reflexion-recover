@@ -5,18 +5,9 @@ import { useJobEvents } from "../api/sse";
 import { FormShell } from "../components/FormShell";
 import { JobProgress } from "../components/JobProgress";
 import { SecretField } from "../components/SecretField";
+import { STATUS_COLOR } from "../components/status-color";
 
 const CUSTOM = "__custom__";
-
-const STATUS_COLOR: Record<string, string> = {
-  queued: "bg-slate-700",
-  running: "bg-blue-600",
-  found: "bg-emerald-600",
-  "not-found": "bg-amber-600",
-  failed: "bg-red-600",
-  cancelled: "bg-slate-500",
-  interrupted: "bg-slate-500",
-};
 
 function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
   const [walletFile, setWalletFile] = useState("");
