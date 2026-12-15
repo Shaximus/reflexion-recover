@@ -1,14 +1,17 @@
 export interface JobProgressDTO { examined?: number; valid?: number; verified?: number; elapsedMs?: number }
-// Mirrors the server's JobResultSummary (ui/server/src/types.ts): the M1
-// fields plus the crack adapter's meta (throughput, recovery flags, detection)
-// and the M3 recovery-suite fields (passphrase recovery flag, coin/address
-// echo, brain-crack invalid-key skips).
+// Mirrors the server's JobResultSummary (ui/server/src/types.ts) field-for-
+// field: the M1 fields plus the crack adapter's meta (throughput, recovery
+// flags, detection) and the M3 recovery-suite fields (passphrase recovery
+// flag, coin/address echo, brain-crack invalid-key skips, artifacts/forensics
+// counts + outputDir + note).
 export interface JobResultDTO {
   found: boolean; candidatesTested?: number; elapsedMs?: number;
   throughput?: number; passwordRecovered?: boolean; mnemonicRecovered?: boolean;
   passphraseRecovered?: boolean; walletType?: string; detected?: number;
-  addresses?: string[]; note?: string;
+  addresses?: string[];
   coin?: string; address?: string; invalidKeysSkipped?: number;
+  hitCount?: number; scannedFileCount?: number; candidateCount?: number;
+  outputDir?: string; note?: string;
 }
 export interface JobDTO {
   jobId: string; capability: string; status: string;
@@ -102,3 +105,43 @@ export const postWipePreview = (sessionDir?: string) =>
     method: "POST",
     body: JSON.stringify({ ...(sessionDir !== undefined ? { sessionDir } : {}) }),
   });
+
+// --- M3 Task 6: path-scan + solana sync surfaces and the fs browse/read pair ---
+// Types mirror the server contracts exactly (src/cli/commands/path-scan.ts
+// PathScanOutcome, SolanaCommandResult minus privateKey, fs/paths.ts listDir
+// entries, routes/fs.ts file-read response); keep them in sync when the
+// server contracts change.
+
+/** One derived address: source path, address, encoding format (NOT secret). */
+export interface PathScanAddressDTO { path: string; address: string; format: string }
+/** One scheme's scan result — the server returns PathScanOutcome verbatim. */
+export interface PathScanGroupDTO { coin: string; scheme: string; addresses: PathScanAddressDTO[] }
+/**
+ * PathScanOutcome (src/cli/commands/path-scan.ts). `reportLines` carries ANSI
+ * escapes from the CLI report — the pages deliberately do NOT render them.
+ */
+export interface PathScanResultDTO { ok: boolean; groups: PathScanGroupDTO[]; reportLines: string[]; error?: string }
+// no-store; never persist — `depth` echoes the EFFECTIVE depth (server clamps to 1..20).
+export const postPathScan = (input: { mnemonic: string; passphrase?: string; coin?: "btc" | "eth" | "cosmos" | "sol" | "all"; depth?: number }) =>
+  api<{ result: PathScanResultDTO; depth: number }>("/api/sync/path-scan", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+
+/** SolanaCommandResult minus the additive privateKey field (the server splits it into `secrets`). */
+export interface SolanaResultDTO { ok: boolean; address: string | null; privateKeyEmitted: boolean; written: string | null; error?: string }
+// no-store; never persist — `secrets` carries the privateKey when a keypair was emitted.
+export const postSolana = (input: { keypair: string; out?: string }) =>
+  api<{ result: SolanaResultDTO; secrets: { name: "privateKey"; value: string }[] }>("/api/sync/solana", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+
+/** One directory entry from GET /api/fs (names/sizes/kind only — no content). */
+export interface FsEntryDTO { name: string; path: string; kind: "dir" | "file"; size: number }
+export const listFs = (path: string) =>
+  api<{ path: string; entries: FsEntryDTO[] }>(`/api/fs?path=${encodeURIComponent(path)}`);
+
+/** GET /api/fs/file — text-only read; oversized files come back truncated (first 1 MB). */
+export interface FsFileDTO { path: string; content: string; sizeBytes: number; truncated: boolean }
+export const readFsFile = (path: string) => api<FsFileDTO>(`/api/fs/file?path=${encodeURIComponent(path)}`);

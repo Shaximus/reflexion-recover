@@ -54,6 +54,46 @@ describe("GET /api/fs", () => {
   });
 });
 
+describe("GET /api/fs/file", () => {
+  it("round-trips a small file under an allowed root with no-store", async () => {
+    const { app } = compose();
+    const res = await app.request(`/api/fs/file?path=${encodeURIComponent(join(root, "sub", "a.txt"))}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    const body = (await res.json()) as { path: string; content: string; sizeBytes: number; truncated: boolean };
+    expect(body.path).toBe(join(root, "sub", "a.txt"));
+    expect(body.content).toBe("hello");
+    expect(body.sizeBytes).toBe(5);
+    expect(body.truncated).toBe(false);
+  });
+
+  it("rejects paths outside the allowed roots", async () => {
+    const { app } = compose();
+    const res = await app.request("/api/fs/file?path=/etc/hosts");
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("outside-roots");
+  });
+
+  it("truncates files larger than 1 MB and reports the full size", async () => {
+    const { app } = compose();
+    // 1.1 MB of ASCII so byte length === string length (no multibyte drift).
+    writeFileSync(join(root, "sub", "big.txt"), "a".repeat(1_100_000));
+    const res = await app.request(`/api/fs/file?path=${encodeURIComponent(join(root, "sub", "big.txt"))}`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { content: string; sizeBytes: number; truncated: boolean };
+    expect(body.sizeBytes).toBe(1_100_000);
+    expect(body.truncated).toBe(true);
+    expect(body.content.length).toBe(1024 * 1024);
+  });
+
+  it("404s for a missing file under a root", async () => {
+    const { app } = compose();
+    const res = await app.request(`/api/fs/file?path=${encodeURIComponent(join(root, "missing.txt"))}`);
+    expect(res.status).toBe(404);
+  });
+});
+
 describe("POST /api/upload", () => {
   it("writes base64 payload under sessionDir/uploads", async () => {
     const { app, cfg } = compose();
