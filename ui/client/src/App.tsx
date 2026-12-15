@@ -51,6 +51,7 @@ export default function App() {
 
   const navItem = (key: string, label: string, active: boolean, onClick: () => void) => (
     <button
+      aria-current={active ? "page" : undefined}
       className={`w-full text-left px-3 py-1.5 text-sm rounded ${active ? "bg-neutral-800 text-slate-100" : "text-slate-300 hover:bg-neutral-900"}`}
       onClick={onClick}
     >

@@ -145,6 +145,7 @@ export function WipePage() {
           <input
             className={inputCls}
             placeholder={defaultDir ?? "/path/to/session/dir"}
+            aria-label="session directory"
             value={sessionDir}
             onChange={(e) => onDirChange(e.target.value)}
           />
@@ -152,7 +153,7 @@ export function WipePage() {
             <div className="text-xs text-slate-400">server default: <span className="font-mono">{defaultDir}</span></div>
           )}
         </div>
-        {error !== null && <div className="text-sm text-red-400">{error}</div>}
+        {error !== null && <div role="alert" className="text-sm text-red-400">{error}</div>}
         <button
           className="px-3 py-1 text-sm rounded border border-neutral-700 hover:bg-neutral-800 disabled:opacity-50"
           disabled={busyPreview}
@@ -172,7 +173,7 @@ export function WipePage() {
             <span className="text-sm text-slate-400">{humanBytes(preview.manifest.totalBytes)}</span>
             <span className="text-xs text-slate-400 font-mono break-all">{preview.manifest.dir}</span>
           </div>
-          {preview.error !== undefined && <div className="text-sm text-red-400 font-mono">{preview.error}</div>}
+          {preview.error !== undefined && <div role="alert" className="text-sm text-red-400 font-mono">{preview.error}</div>}
           {jobId === null ? (
             <div className="text-sm font-semibold text-amber-400">
               ⚠ this directory and its contents will be shredded
@@ -215,7 +216,7 @@ export function WipePage() {
             <span className={`px-2 py-0.5 text-xs rounded ${STATUS_COLOR[lastResult.status] ?? "bg-slate-700"}`}>{lastResult.status}</span>
             <span className="text-xs text-slate-400 font-mono">{lastResult.jobId.slice(0, 8)}</span>
           </div>
-          {lastResult.error !== undefined && <div className="text-sm text-red-400 font-mono">{lastResult.error}</div>}
+          {lastResult.error !== undefined && <div role="alert" className="text-sm text-red-400 font-mono">{lastResult.error}</div>}
           {lastResult.note !== undefined && <div className="text-sm text-emerald-400 font-mono">{lastResult.note}</div>}
           {lastResult.manifest !== null && (
             <div className="space-y-1">

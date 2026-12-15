@@ -44,18 +44,21 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
       <textarea
         className={`${inputCls} h-20`}
         placeholder="seed phrase or one word per line"
+        aria-label="seed phrase"
         value={phrase}
         onChange={(e) => setPhrase(e.target.value)}
       />
       <input
         className={inputCls}
         placeholder="known address"
+        aria-label="known address"
         value={knownAddress}
         onChange={(e) => setKnownAddress(e.target.value)}
       />
       <div className="flex gap-2">
         <select
           className="bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-sm"
+          aria-label="coin"
           value={coin}
           onChange={(e) => setCoin(e.target.value as Coin)}
         >
@@ -66,6 +69,7 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
         <input
           className={`${inputCls} flex-1`}
           placeholder="passphrase (optional)"
+          aria-label="passphrase (optional)"
           value={passphrase}
           onChange={(e) => setPassphrase(e.target.value)}
         />
@@ -77,7 +81,7 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
           {busy ? "starting…" : "start job"}
         </button>
       </div>
-      {error !== null && <div className="text-sm text-red-400">{error}</div>}
+      {error !== null && <div role="alert" className="text-sm text-red-400">{error}</div>}
     </section>
   );
 }
@@ -112,7 +116,7 @@ export function JobsPage({ initialSelectedJobId }: { initialSelectedJobId?: stri
         <Launcher onStarted={(job) => { setJobs((js) => [job, ...js]); setSelected(job.jobId); }} />
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">Jobs</h2>
-          {error !== null && <div className="text-sm text-red-400">{error}</div>}
+          {error !== null && <div role="alert" className="text-sm text-red-400">{error}</div>}
           {jobs.length === 0 && <div className="text-sm text-slate-400">no jobs yet</div>}
           <ul className="space-y-1">
             {jobs.map((j) => (

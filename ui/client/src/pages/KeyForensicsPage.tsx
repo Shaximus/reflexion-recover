@@ -19,6 +19,11 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
   const [signatures, setSignatures] = useState("");
   const [pubkey, setPubkey] = useState("");
   const [mnemonic, setMnemonic] = useState("");
+  // bip85 seed-material alternatives to the inline mnemonic: a server-side
+  // mnemonic file path (resolved within allowed roots) or a raw parent seed
+  // hex (SECRET_KEY-matched via |seed → registry-masked).
+  const [mnemonicFile, setMnemonicFile] = useState("");
+  const [seedHex, setSeedHex] = useState("");
   const [apps, setApps] = useState("");
   const [indices, setIndices] = useState("");
   const [busy, setBusy] = useState(false);
@@ -29,7 +34,8 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
   const canSubmit =
     (isRepair && privkey.trim().length > 0 && Number.isFinite(maxUnknownNum) && maxUnknownNum >= 1) ||
     (mode === "nonce-reuse" && signatures.trim().length > 0) ||
-    (mode === "bip85" && mnemonic.trim().length > 0);
+    (mode === "bip85" &&
+      (mnemonic.trim().length > 0 || mnemonicFile.trim().length > 0 || seedHex.trim().length > 0));
 
   const submit = async () => {
     setBusy(true);
@@ -46,7 +52,11 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
         params.signatures = signatures.trim();
         if (pubkey.trim().length > 0) params.pubkey = pubkey.trim();
       } else {
-        params.mnemonic = mnemonic.trim();
+        // bip85 seed material: the adapter accepts mnemonic, mnemonicFile or
+        // seedHex (any one satisfies the mode check server-side).
+        if (mnemonic.trim().length > 0) params.mnemonic = mnemonic.trim();
+        if (mnemonicFile.trim().length > 0) params.mnemonicFile = mnemonicFile.trim();
+        if (seedHex.trim().length > 0) params.seedHex = seedHex.trim();
         if (apps.trim().length > 0) params.apps = apps.trim();
         if (indices.trim().length > 0) params.indices = indices.trim();
       }
@@ -54,6 +64,8 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
       onStarted(job);
       setPrivkey("");
       setMnemonic("");
+      setMnemonicFile("");
+      setSeedHex("");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -70,8 +82,9 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
       onSubmit={() => void submit()}
     >
       <div className="space-y-1">
-        <div className="text-sm text-slate-400">mode:</div>
+        <label htmlFor="kf-mode" className="text-sm text-slate-400">mode:</label>
         <select
+          id="kf-mode"
           className="w-full bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-sm"
           value={mode}
           onChange={(e) => setMode(e.target.value as Mode)}
@@ -90,12 +103,13 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
       {isRepair ? (
         <>
           <div className="space-y-1">
-            <div className="text-sm text-slate-400">damaged key material (WIF or xprv):</div>
-            <MaskedTextarea value={privkey} onChange={setPrivkey} placeholder="damaged WIF / xprv / hex" />
+            <label htmlFor="kf-privkey" className="text-sm text-slate-400">damaged key material (WIF or xprv):</label>
+            <MaskedTextarea id="kf-privkey" value={privkey} onChange={setPrivkey} placeholder="damaged WIF / xprv / hex" />
           </div>
           <div className="space-y-1">
-            <div className="text-sm text-slate-400">maxUnknown (mask-count cap):</div>
+            <label htmlFor="kf-max-unknown" className="text-sm text-slate-400">maxUnknown (mask-count cap):</label>
             <input
+              id="kf-max-unknown"
               className={inputCls}
               type="number"
               min={1}
@@ -113,8 +127,9 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
       ) : mode === "nonce-reuse" ? (
         <>
           <div className="space-y-1">
-            <div className="text-sm text-slate-400">signatures file (server-side absolute path):</div>
+            <label htmlFor="kf-signatures" className="text-sm text-slate-400">signatures file (server-side absolute path):</label>
             <input
+              id="kf-signatures"
               className={inputCls}
               placeholder="/path/to/signatures"
               value={signatures}
@@ -123,8 +138,9 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
             <div className="text-xs text-slate-400">resolved within the server's allowed roots</div>
           </div>
           <div className="space-y-1">
-            <div className="text-sm text-slate-400">pubkey (optional, 66/130-hex — for verification):</div>
+            <label htmlFor="kf-pubkey" className="text-sm text-slate-400">pubkey (optional, 66/130-hex — for verification):</label>
             <input
+              id="kf-pubkey"
               className={inputCls}
               placeholder="04…"
               value={pubkey}
@@ -135,12 +151,29 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
       ) : (
         <>
           <div className="space-y-1">
-            <div className="text-sm text-slate-400">parent mnemonic (BIP-39):</div>
-            <MaskedTextarea value={mnemonic} onChange={setMnemonic} placeholder="word1 word2 … word12/18/24" />
+            <label htmlFor="kf-mnemonic" className="text-sm text-slate-400">parent mnemonic (BIP-39):</label>
+            <MaskedTextarea id="kf-mnemonic" value={mnemonic} onChange={setMnemonic} placeholder="word1 word2 … word12/18/24" />
           </div>
           <div className="space-y-1">
-            <div className="text-sm text-slate-400">apps (comma-separated BIP-85 app numbers):</div>
+            <label htmlFor="kf-mnemonic-file" className="text-sm text-slate-400">mnemonic file (optional):</label>
             <input
+              id="kf-mnemonic-file"
+              className={inputCls}
+              placeholder="/path/to/mnemonic.json"
+              value={mnemonicFile}
+              onChange={(e) => setMnemonicFile(e.target.value)}
+            />
+            <div className="text-xs text-slate-400">server-side path to a JSON answers/mnemonic file under the allowed roots</div>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="kf-seed-hex" className="text-sm text-slate-400">seed hex (optional):</label>
+            <MaskedTextarea id="kf-seed-hex" value={seedHex} onChange={setSeedHex} placeholder="raw parent seed hex" />
+            <div className="text-xs text-slate-400">raw parent seed hex (alternative to mnemonic)</div>
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="kf-apps" className="text-sm text-slate-400">apps (comma-separated BIP-85 app numbers):</label>
+            <input
+              id="kf-apps"
               className={inputCls}
               placeholder="blank = CLI default (2,32,39,128169)"
               value={apps}
@@ -148,8 +181,9 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
             />
           </div>
           <div className="space-y-1">
-            <div className="text-sm text-slate-400">indices (index spec):</div>
+            <label htmlFor="kf-indices" className="text-sm text-slate-400">indices (index spec):</label>
             <input
+              id="kf-indices"
               className={inputCls}
               placeholder='blank = CLI default "0-4" (or a list like "0,2,3")'
               value={indices}
@@ -162,7 +196,7 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
         <div className="text-xs text-slate-400">
           {isRepair && "damaged key material is required"}
           {mode === "nonce-reuse" && "signatures file path is required"}
-          {mode === "bip85" && "parent mnemonic is required"}
+          {mode === "bip85" && "a mnemonic, mnemonic file path or seed hex is required"}
         </div>
       )}
     </FormShell>
@@ -175,7 +209,9 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
  * key material (wire name `privkey`) + maxUnknown (default 2, server clamps
  * 1..4) + an enumerate-all toggle and show the synchronous-repair warning;
  * nonce-reuse takes a signatures file path + optional pubkey; bip85 takes the
- * parent mnemonic + apps/indices (blank = CLI defaults). Then the shared
+ * parent mnemonic OR a mnemonic file path / raw seed hex (M4 T4 exposures —
+ * wire params mnemonicFile/seedHex, any one satisfies the adapter's mode
+ * check) + apps/indices (blank = CLI defaults). Then the shared
  * JobDetailPanel (M4 T3) — SSE live status, NO cancel (no engine cancel seam;
  * repair runs run to completion once started, the maxUnknown cap bounds the
  * work; nonce-reuse/bip85 are fast <1s), and on terminal status the engine
@@ -199,7 +235,7 @@ export function KeyForensicsPage() {
         <Launcher onStarted={(job) => { setJobs((js) => [job, ...js]); setSelected(job.jobId); }} />
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">Key-forensics jobs</h2>
-          {error !== null && <div className="text-sm text-red-400">{error}</div>}
+          {error !== null && <div role="alert" className="text-sm text-red-400">{error}</div>}
           {jobs.length === 0 && <div className="text-sm text-slate-400">no key-forensics jobs started yet</div>}
           <ul className="space-y-1">
             {jobs.map((j) => (

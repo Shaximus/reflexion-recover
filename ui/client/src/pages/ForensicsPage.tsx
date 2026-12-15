@@ -40,8 +40,9 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
       onSubmit={() => void submit()}
     >
       <div className="space-y-1">
-        <div className="text-sm text-slate-400">disk image / file to carve:</div>
+        <label htmlFor="fr-image" className="text-sm text-slate-400">disk image / file to carve:</label>
         <input
+          id="fr-image"
           className="w-full bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-sm font-mono"
           placeholder="/path/to/disk-image.img"
           value={image}
@@ -52,8 +53,9 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
         </div>
       </div>
       <div className="space-y-1">
-        <div className="text-sm text-slate-400">output directory:</div>
+        <label htmlFor="fr-output-dir" className="text-sm text-slate-400">output directory:</label>
         <input
+          id="fr-output-dir"
           className="w-full bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-sm font-mono"
           placeholder="blank = server default <sessionDir>/ui/forensics-output"
           value={outputDir}
@@ -99,7 +101,7 @@ export function ForensicsPage() {
         <Launcher onStarted={(job) => { setJobs((js) => [job, ...js]); setSelected(job.jobId); }} />
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">Forensics jobs</h2>
-          {error !== null && <div className="text-sm text-red-400">{error}</div>}
+          {error !== null && <div role="alert" className="text-sm text-red-400">{error}</div>}
           {jobs.length === 0 && <div className="text-sm text-slate-400">no forensics jobs started yet</div>}
           <ul className="space-y-1">
             {jobs.map((j) => (

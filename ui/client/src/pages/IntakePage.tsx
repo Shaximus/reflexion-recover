@@ -37,12 +37,16 @@ function QuestionField({
   onChange: (v: unknown) => void;
 }) {
   const inputCls = "w-full bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-sm font-mono";
+  // Question names are identifier-safe tokens (src/intake/questions.ts), so
+  // they double as HTML ids; the question message is the field's label.
+  const fieldId = `intake-${q.name}`;
   return (
     <div className="space-y-1">
-      <div className="text-sm text-slate-200">{q.message}</div>
+      <label htmlFor={fieldId} className="text-sm text-slate-200">{q.message}</label>
       {q.help !== undefined && <div className="text-xs text-slate-400">{q.help}</div>}
       {q.type === "input" && (
         <input
+          id={fieldId}
           className={inputCls}
           type="text"
           value={typeof value === "string" ? value : ""}
@@ -52,6 +56,7 @@ function QuestionField({
       {q.type === "confirm" && (
         <label className="flex items-center gap-2 text-sm">
           <input
+            id={fieldId}
             type="checkbox"
             checked={value === true}
             onChange={(e) => onChange(e.target.checked)}
@@ -61,6 +66,7 @@ function QuestionField({
       )}
       {q.type === "list" && (
         <select
+          id={fieldId}
           className="bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-sm"
           value={typeof value === "string" ? value : ""}
           onChange={(e) => onChange(e.target.value)}
@@ -125,7 +131,7 @@ export function IntakePage() {
   if (payload === null) {
     return (
       <div className="space-y-3 p-4">
-        {error !== null && <div className="text-sm text-red-400">{error}</div>}
+        {error !== null && <div role="alert" className="text-sm text-red-400">{error}</div>}
         <div className="text-sm text-slate-400">loading questions…</div>
       </div>
     );
@@ -157,8 +163,9 @@ export function IntakePage() {
           );
         })}
         <div className="space-y-1">
-          <div className="text-sm text-slate-200">Profile name (optional):</div>
+          <label htmlFor="intake-profile-name" className="text-sm text-slate-200">Profile name (optional):</label>
           <input
+            id="intake-profile-name"
             className="w-full bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-sm font-mono"
             placeholder="profile (default)"
             value={profileName}

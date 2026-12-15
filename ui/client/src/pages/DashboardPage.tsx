@@ -69,7 +69,7 @@ export function DashboardPage({
 
   return (
     <div className="space-y-6 p-4">
-      {error !== null && <div className="text-sm text-red-400">{error}</div>}
+      {error !== null && <div role="alert" className="text-sm text-red-400">{error}</div>}
 
       <section className="space-y-1">
         <h2 className="text-lg font-semibold">Session</h2>

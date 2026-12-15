@@ -58,8 +58,9 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
       onSubmit={() => void submit()}
     >
       <div className="space-y-1">
-        <div className="text-sm text-slate-400">wallet file (server-side absolute path):</div>
+        <label htmlFor="crack-wallet-file" className="text-sm text-slate-400">wallet file (server-side absolute path):</label>
         <input
+          id="crack-wallet-file"
           className={inputCls}
           placeholder="/path/to/wallet/file"
           value={walletFile}
@@ -67,8 +68,9 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
         />
       </div>
       <div className="space-y-1">
-        <div className="text-sm text-slate-400">profile:</div>
+        <label htmlFor="crack-profile" className="text-sm text-slate-400">profile:</label>
         <select
+          id="crack-profile"
           className="w-full bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-sm"
           value={profileSel}
           onChange={(e) => setProfileSel(e.target.value)}
@@ -82,6 +84,7 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
           <input
             className={`${inputCls} mt-1`}
             placeholder="/path/to/profile.json"
+            aria-label="custom profile path"
             value={customProfile}
             onChange={(e) => setCustomProfile(e.target.value)}
           />
@@ -121,7 +124,7 @@ export function CrackPage() {
         <Launcher onStarted={(job) => { setJobs((js) => [job, ...js]); setSelected(job.jobId); }} />
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">Crack jobs</h2>
-          {error !== null && <div className="text-sm text-red-400">{error}</div>}
+          {error !== null && <div role="alert" className="text-sm text-red-400">{error}</div>}
           {jobs.length === 0 && <div className="text-sm text-slate-400">no crack jobs started yet</div>}
           <ul className="space-y-1">
             {jobs.map((j) => (

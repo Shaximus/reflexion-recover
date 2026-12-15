@@ -35,10 +35,11 @@ export function TokenGate() {
           value={value}
           onChange={(e) => { setValue(e.target.value); setError(null); }}
           placeholder="Access token"
+          aria-label="Access token"
           autoFocus
           className="w-full px-3 py-2 rounded bg-neutral-900 border border-neutral-700 text-sm focus:outline-none focus:border-neutral-500"
         />
-        {error !== null && <p className="text-xs text-red-400">{error}</p>}
+        {error !== null && <p role="alert" className="text-xs text-red-400">{error}</p>}
         <button
           type="submit"
           className="px-4 py-2 rounded bg-neutral-800 hover:bg-neutral-700 text-sm"

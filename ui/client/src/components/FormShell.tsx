@@ -25,7 +25,7 @@ export function FormShell({
     >
       {title !== undefined && <h2 className="text-lg font-semibold">{title}</h2>}
       {children}
-      {error != null && <div className="text-sm text-red-400">{error}</div>}
+      {error != null && <div role="alert" className="text-sm text-red-400">{error}</div>}
       {submitLabel !== undefined && onSubmit !== undefined && (
         <div className="flex gap-2">
           <button

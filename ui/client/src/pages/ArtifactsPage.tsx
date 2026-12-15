@@ -45,8 +45,9 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
       onSubmit={() => void submit()}
     >
       <div className="space-y-1">
-        <div className="text-sm text-slate-400">paths to scan (one per line):</div>
+        <label htmlFor="art-paths" className="text-sm text-slate-400">paths to scan (one per line):</label>
         <textarea
+          id="art-paths"
           className="w-full bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-sm font-mono"
           rows={4}
           placeholder={"/home/you/Documents\n/mnt/backup/exports"}
@@ -56,8 +57,9 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
         <div className="text-xs text-slate-400">server-side file/directory paths — must be under the server's allowed roots; blank lines are ignored</div>
       </div>
       <div className="space-y-1">
-        <div className="text-sm text-slate-400">artifact type:</div>
+        <label htmlFor="art-type" className="text-sm text-slate-400">artifact type:</label>
         <select
+          id="art-type"
           className="w-full bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-sm"
           value={type}
           onChange={(e) => setType(e.target.value as ArtifactType)}
@@ -71,8 +73,9 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
         </select>
       </div>
       <div className="space-y-1">
-        <div className="text-sm text-slate-400">output directory:</div>
+        <label htmlFor="art-output-dir" className="text-sm text-slate-400">output directory:</label>
         <input
+          id="art-output-dir"
           className="w-full bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-sm font-mono"
           placeholder="blank = server default <sessionDir>/ui/artifacts-output"
           value={outputDir}
@@ -117,7 +120,7 @@ export function ArtifactsPage() {
         <Launcher onStarted={(job) => { setJobs((js) => [job, ...js]); setSelected(job.jobId); }} />
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">Artifacts jobs</h2>
-          {error !== null && <div className="text-sm text-red-400">{error}</div>}
+          {error !== null && <div role="alert" className="text-sm text-red-400">{error}</div>}
           {jobs.length === 0 && <div className="text-sm text-slate-400">no artifacts jobs started yet</div>}
           <ul className="space-y-1">
             {jobs.map((j) => (

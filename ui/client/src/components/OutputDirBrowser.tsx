@@ -68,7 +68,7 @@ export function OutputDirBrowser({ dir }: { dir: string }) {
           </button>
         )}
       </div>
-      {error !== null && <div className="text-sm text-red-400">{error}</div>}
+      {error !== null && <div role="alert" className="text-sm text-red-400">{error}</div>}
       {entries === null ? (
         <div className="text-sm text-slate-400">loading…</div>
       ) : entries.length === 0 ? (

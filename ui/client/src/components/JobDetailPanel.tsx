@@ -224,8 +224,8 @@ export function JobDetailPanel({ jobId, onDone, extra }: {
           )}
         </>
       )}
-      {job?.error !== undefined && <div className="text-sm text-red-400 font-mono">{job.error}</div>}
-      {error !== null && <div className="text-sm text-red-400">{error}</div>}
+      {job?.error !== undefined && <div role="alert" className="text-sm text-red-400 font-mono">{job.error}</div>}
+      {error !== null && <div role="alert" className="text-sm text-red-400">{error}</div>}
       {result !== undefined && (!TERMINAL_SUMMARY_ONLY.has(capability) || !isRunning) && (
         <ResultSummary capability={capability} result={result} />
       )}

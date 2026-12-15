@@ -61,8 +61,9 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
       onSubmit={() => void submit()}
     >
       <div className="space-y-1">
-        <div className="text-sm text-slate-400">address (the oracle — the passphrase must reproduce it):</div>
+        <label htmlFor="bc-address" className="text-sm text-slate-400">address (the oracle — the passphrase must reproduce it):</label>
         <input
+          id="bc-address"
           className={inputCls}
           placeholder="bc1… / 0x…"
           value={address}
@@ -70,8 +71,9 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
         />
       </div>
       <div className="space-y-1">
-        <div className="text-sm text-slate-400">coin:</div>
+        <label htmlFor="bc-coin" className="text-sm text-slate-400">coin:</label>
         <select
+          id="bc-coin"
           className="w-full bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-sm"
           value={coin}
           onChange={(e) => setCoin(e.target.value as Coin)}
@@ -81,8 +83,9 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
         </select>
       </div>
       <div className="space-y-1">
-        <div className="text-sm text-slate-400">profile:</div>
+        <label htmlFor="bc-profile" className="text-sm text-slate-400">profile:</label>
         <select
+          id="bc-profile"
           className="w-full bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-sm"
           value={profileSel}
           onChange={(e) => setProfileSel(e.target.value)}
@@ -96,6 +99,7 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
           <input
             className={`${inputCls} mt-1`}
             placeholder="/path/to/profile.json"
+            aria-label="custom profile path"
             value={customProfile}
             onChange={(e) => setCustomProfile(e.target.value)}
           />
@@ -136,7 +140,7 @@ export function BrainCrackPage() {
         <Launcher onStarted={(job) => { setJobs((js) => [job, ...js]); setSelected(job.jobId); }} />
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">Brain-crack jobs</h2>
-          {error !== null && <div className="text-sm text-red-400">{error}</div>}
+          {error !== null && <div role="alert" className="text-sm text-red-400">{error}</div>}
           {jobs.length === 0 && <div className="text-sm text-slate-400">no brain-crack jobs started yet</div>}
           <ul className="space-y-1">
             {jobs.map((j) => (

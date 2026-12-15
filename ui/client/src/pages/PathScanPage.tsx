@@ -81,16 +81,18 @@ export function PathScanPage() {
         onSubmit={() => void submit()}
       >
         <div className="space-y-1">
-          <div className="text-sm text-slate-400">mnemonic (the correct BIP-39 seed phrase):</div>
+          <label htmlFor="ps-mnemonic" className="text-sm text-slate-400">mnemonic (the correct BIP-39 seed phrase):</label>
           <MaskedTextarea
+            id="ps-mnemonic"
             value={mnemonic}
             onChange={setMnemonic}
             placeholder="word1 word2 … word12/18/24"
           />
         </div>
         <div className="space-y-1">
-          <div className="text-sm text-slate-400">passphrase (25th word, optional):</div>
+          <label htmlFor="ps-passphrase" className="text-sm text-slate-400">passphrase (25th word, optional):</label>
           <MaskedTextarea
+            id="ps-passphrase"
             value={passphrase}
             onChange={setPassphrase}
             placeholder="(blank = no passphrase)"
@@ -98,8 +100,9 @@ export function PathScanPage() {
           />
         </div>
         <div className="space-y-1">
-          <div className="text-sm text-slate-400">coin:</div>
+          <label htmlFor="ps-coin" className="text-sm text-slate-400">coin:</label>
           <select
+            id="ps-coin"
             className="w-full bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-sm"
             value={coin}
             onChange={(e) => setCoin(e.target.value as Coin)}
@@ -112,8 +115,9 @@ export function PathScanPage() {
           </select>
         </div>
         <div className="space-y-1">
-          <div className="text-sm text-slate-400">depth (address indices per path):</div>
+          <label htmlFor="ps-depth" className="text-sm text-slate-400">depth (address indices per path):</label>
           <input
+            id="ps-depth"
             className="w-full bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-sm font-mono"
             type="number"
             min={1}
@@ -131,7 +135,7 @@ export function PathScanPage() {
           {/* The sync DTO signals failure inline (ok:false + error), not via
               HTTP status — surface it before the group tables. */}
           {result.ok === false && (
-            <div className="text-sm text-red-400 font-mono">{result.error ?? "path-scan failed"}</div>
+            <div role="alert" className="text-sm text-red-400 font-mono">{result.error ?? "path-scan failed"}</div>
           )}
           <div className="text-sm font-mono">effective depth: {scan?.depth}</div>
           {result.ok && result.groups.map((g) => (

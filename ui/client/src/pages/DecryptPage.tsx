@@ -61,8 +61,9 @@ export function DecryptPage() {
         onSubmit={() => void submit()}
       >
         <div className="space-y-1">
-          <div className="text-sm text-slate-400">wallet file (server-side absolute path):</div>
+          <label htmlFor="decrypt-wallet-file" className="text-sm text-slate-400">wallet file (server-side absolute path):</label>
           <input
+            id="decrypt-wallet-file"
             className={inputCls}
             placeholder="/path/to/wallet/file"
             value={walletFile}
@@ -70,9 +71,10 @@ export function DecryptPage() {
           />
         </div>
         <div className="space-y-1">
-          <div className="text-sm text-slate-400">password:</div>
+          <label htmlFor="decrypt-password" className="text-sm text-slate-400">password:</label>
           <div className="flex gap-2">
             <input
+              id="decrypt-password"
               className={`${inputCls} flex-1`}
               type={showPassword ? "text" : "password"}
               value={password}
@@ -88,8 +90,9 @@ export function DecryptPage() {
           </div>
         </div>
         <div className="space-y-1">
-          <div className="text-sm text-slate-400">expected address (optional):</div>
+          <label htmlFor="decrypt-expected-address" className="text-sm text-slate-400">expected address (optional):</label>
           <input
+            id="decrypt-expected-address"
             className={inputCls}
             placeholder="verify the recovered key against this address"
             value={expectedAddress}

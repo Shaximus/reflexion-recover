@@ -74,8 +74,9 @@ export function ReportPage() {
         onSubmit={() => void submit()}
       >
         <div className="space-y-1">
-          <div className="text-sm text-slate-400">session directory:</div>
+          <label htmlFor="rp-session-dir" className="text-sm text-slate-400">session directory:</label>
           <input
+            id="rp-session-dir"
             className={inputCls}
             placeholder={defaultDir ?? "/path/to/session/dir"}
             value={sessionDir}
@@ -86,8 +87,9 @@ export function ReportPage() {
           )}
         </div>
         <div className="space-y-1">
-          <div className="text-sm text-slate-400">format:</div>
+          <label htmlFor="rp-format" className="text-sm text-slate-400">format:</label>
           <select
+            id="rp-format"
             className="w-full bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-sm"
             value={format}
             onChange={(e) => setFormat(e.target.value === "pdf" ? "pdf" : "md")}
@@ -100,8 +102,9 @@ export function ReportPage() {
           </div>
         </div>
         <div className="space-y-1">
-          <div className="text-sm text-slate-400">protection password (optional):</div>
+          <label htmlFor="rp-protection-password" className="text-sm text-slate-400">protection password (optional):</label>
           <input
+            id="rp-protection-password"
             className={inputCls}
             type="password"
             placeholder="seals the report"
@@ -113,8 +116,9 @@ export function ReportPage() {
           </div>
         </div>
         <div className="space-y-1">
-          <div className="text-sm text-slate-400">wallet type (optional metadata):</div>
+          <label htmlFor="rp-wallet-type" className="text-sm text-slate-400">wallet type (optional metadata):</label>
           <input
+            id="rp-wallet-type"
             className={inputCls}
             placeholder="e.g. keplr"
             value={walletType}
@@ -122,8 +126,9 @@ export function ReportPage() {
           />
         </div>
         <div className="space-y-1">
-          <div className="text-sm text-slate-400">verified address (optional metadata):</div>
+          <label htmlFor="rp-verified-address" className="text-sm text-slate-400">verified address (optional metadata):</label>
           <input
+            id="rp-verified-address"
             className={inputCls}
             placeholder="cosmos1…"
             value={verifiedAddress}
@@ -131,8 +136,9 @@ export function ReportPage() {
           />
         </div>
         <div className="space-y-1">
-          <div className="text-sm text-slate-400">status (optional metadata):</div>
+          <label htmlFor="rp-status" className="text-sm text-slate-400">status (optional metadata):</label>
           <select
+            id="rp-status"
             className="w-full bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-sm"
             value={status}
             onChange={(e) => setStatus(e.target.value)}
