@@ -22,8 +22,10 @@ export interface AppDeps {
 
 export function createApp(cfg: UiConfig, deps: AppDeps, startedAtMs: number = Date.now()): Hono {
   const app = new Hono();
-  // Non-loopback + token configured → gate everything but /api/health; null
-  // (loopback or no token) mounts nothing, keeping that path byte-identical.
+  // Non-loopback + token configured → gate only /api/* (except /api/health);
+  // the static SPA shell stays loadable so TokenGate can render and prompt
+  // for the token (see auth.ts). null (loopback or no token) mounts nothing,
+  // keeping that path byte-identical.
   const auth = authMiddleware(cfg);
   if (auth !== null) app.use("*", auth);
   app.route("/", healthRoutes(cfg, deps.jobsService, startedAtMs));

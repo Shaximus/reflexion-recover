@@ -79,6 +79,17 @@ describe("auth middleware — non-loopback with token (0.0.0.0 + s3cret)", () =>
     const res = await app.request("/api/health");
     expect(res.status).toBe(200);
   });
+
+  it("never 401s non-/api paths (static SPA shell stays loadable for TokenGate)", async () => {
+    const { cfg, deps } = compose({ host: "0.0.0.0", token: "s3cret" });
+    const app = createApp(cfg, deps);
+    // Whether the built bundle exists at cfg.clientDir varies per checkout;
+    // the invariant is the middleware must not gate these (401 = gated).
+    for (const path of ["/", "/assets/app.js", "/anything"]) {
+      const res = await app.request(path);
+      expect(res.status, path).not.toBe(401);
+    }
+  });
 });
 
 describe("auth middleware — ungated configurations", () => {
