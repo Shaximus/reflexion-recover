@@ -5,6 +5,7 @@ import { JobRegistry } from "./jobs/registry.js";
 import { SseBroadcaster } from "./jobs/broadcaster.js";
 import { JobService } from "./jobs/runner.js";
 import { SecretVault } from "./secrets/vault.js";
+import { seedRecoverRunner } from "./adapters/seed-recover.js";
 
 const cfg = loadConfig();
 const registry = new JobRegistry(cfg.sessionDir);
@@ -12,6 +13,7 @@ registry.markInterruptedOnBoot();
 const broadcaster = new SseBroadcaster();
 const vault = new SecretVault();
 const svc = new JobService(registry, broadcaster, cfg.sessionDir, (jobId, s) => vault.set(jobId, s.name, s.value));
+svc.register(seedRecoverRunner);
 const app = createApp(cfg, { jobsService: svc, broadcaster, vault });
 
 serve({ fetch: app.fetch, port: cfg.port, hostname: cfg.host }, (info) => {

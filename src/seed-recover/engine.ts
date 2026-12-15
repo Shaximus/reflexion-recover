@@ -70,7 +70,10 @@ export interface SeedRecoverOptions {
   passphrase?: string;
   /** GPU flag; accepted for the future hashcat fast-path (see TODO above). */
   gpu?: boolean;
-  /** Called after each verified batch with non-sensitive progress stats. */
+  /** Cooperative cancellation: when it returns true, the main loop stops at the
+   *  next batch boundary (UI job cancel). CLI never passes this. */
+  shouldCancel?: () => boolean;
+  /** Called after each batch is assembled with non-sensitive progress stats. */
   onProgress?: (progress: SeedRecoverProgress) => void;
 }
 
@@ -87,6 +90,8 @@ export interface SeedRecoverProgress {
 
 export interface SeedRecoverResult {
   found: boolean;
+  /** True when the run stopped early because shouldCancel() returned true. */
+  cancelled: boolean;
   /** The recovered mnemonic — ONLY on found:true. Never write this to a file. */
   mnemonic: string | null;
   /** Total wordlist combinations checksum-tested (see SeedRecoverProgress). */
@@ -242,6 +247,10 @@ class SeedWorkerPool {
  * combinations, checksum-filtering, deriving addresses and comparing against
  * the known address. Returns on the FIRST match — a result is only ever
  * `found: true` when a derived address actually matched.
+ *
+ * Cooperative cancellation: when `options.shouldCancel` is provided and
+ * returns true, the main loop stops at the next batch boundary and the
+ * result carries `cancelled: true` (never `found: true` from that break).
  */
 export async function recoverSeed(options: SeedRecoverOptions): Promise<SeedRecoverResult> {
   const startMs = Date.now();
@@ -342,11 +351,17 @@ export async function recoverSeed(options: SeedRecoverOptions): Promise<SeedReco
 
   let verified = 0;
   let found = false;
+  let cancelled = false;
   let mnemonic: string | null = null;
 
   try {
     // 5. Main loop: pull checksum-valid candidates in batches, derive + compare.
     for (;;) {
+      if (options.shouldCancel?.() === true) {
+        cancelled = true;
+        break;
+      }
+
       const batch: string[] = [];
       for (let i = 0; i < DEFAULT_BATCH_SIZE; i++) {
         const next = await gen.next();
@@ -354,6 +369,13 @@ export async function recoverSeed(options: SeedRecoverOptions): Promise<SeedReco
         batch.push(next.value);
       }
       if (batch.length === 0) break; // generator exhausted
+
+      options.onProgress?.({
+        examined: stats.examined,
+        valid: stats.valid,
+        verified,
+        elapsedMs: Date.now() - startMs,
+      });
 
       let result: SeedBatchResult;
       if (pool !== null) {
@@ -370,13 +392,6 @@ export async function recoverSeed(options: SeedRecoverOptions): Promise<SeedReco
         mnemonic = result.mnemonic;
         break;
       }
-
-      options.onProgress?.({
-        examined: stats.examined,
-        valid: stats.valid,
-        verified,
-        elapsedMs: Date.now() - startMs,
-      });
     }
   } finally {
     pool?.terminateAll();
@@ -384,6 +399,7 @@ export async function recoverSeed(options: SeedRecoverOptions): Promise<SeedReco
 
   return {
     found,
+    cancelled,
     mnemonic,
     // "tested X / Y candidates" — X is every combination checksum-tested.
     candidatesTested: stats.examined,

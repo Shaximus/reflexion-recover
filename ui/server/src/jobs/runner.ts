@@ -37,6 +37,7 @@ export class JobService {
     const ctx: JobContext = {
       jobId,
       sessionDir: this.sessionDir,
+      params,
       emitProgress: (p: JobProgress) => {
         this.registry.transition(jobId, { progress: p });
         this.broadcaster.publish(jobId, { event: "progress", data: p });

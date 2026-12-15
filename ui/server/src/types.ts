@@ -32,6 +32,7 @@ export interface JobRecord {
 export interface JobContext {
   jobId: string;
   sessionDir: string;
+  params: Record<string, unknown>;
   emitProgress(p: JobProgress): void;
   emitResult(s: JobResultSummary): void;
   shouldCancel(): boolean;
