@@ -90,7 +90,8 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
  * Jobs view: launcher (seed-recover) + the full job list; the Detail column
  * is the shared JobDetailPanel (M4 T3) — arbitrary capabilities, so the
  * cancel button follows the panel's CANCELLABLE_CAPABILITIES (crack,
- * seed-recover) instead of the old always-shown cancel, and the result
+ * seed-recover, key-forensics) instead of the old always-shown cancel, and
+ * the result
  * summary is the panel's per-capability map (unknown capabilities fall back
  * to the generic found/counters/note rendering this page used). The manifest
  * deep link (initialSelectedJobId) is unchanged.

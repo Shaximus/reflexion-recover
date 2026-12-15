@@ -181,17 +181,21 @@ The §2 pipeline is mirrored page-for-page:
 
 The recovery-suite commands each have a page: **passphrase-crack**,
 **brain-crack**, **key-forensics** (wif-repair, xprv-repair, nonce-reuse and
-bip85 modes), **artifacts**, **forensics** (disk-image carve), **solana**, and
-**path-scan**. **seed-recover** is launched from the Jobs page.
+bip85 modes — the two repair modes run async now: live `examined` counters
+stream during the job and the job is cancellable), **artifacts**, **forensics**
+(disk-image carve), **solana**, and **path-scan**. **seed-recover** is
+launched from the Jobs page.
 
 ### Jobs & live progress
 
 Long-running commands run as jobs on the Jobs page, streamed over SSE. Live
 counters appear where the engines compute them (crack, passphrase-crack,
 brain-crack, key-forensics, seed-recover); artifacts and forensics have no
-progress hooks and ship counter-free. Cancel is available only where the
-engine supports it — crack and seed-recover; every other job runs to
-completion. Progress events carry **counts only**, never candidate strings.
+progress hooks and ship counter-free. The key-forensics repair modes
+(wif-repair, xprv-repair) stream live `examined` counters during the job.
+Cancel is available only where the engine supports it — crack, seed-recover,
+and key-forensics; every other job runs to completion. Progress events carry
+**counts only**, never candidate strings.
 
 ### Secrets discipline in the UI
 

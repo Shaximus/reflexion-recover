@@ -122,6 +122,11 @@ npm run ui:build    # build server + client bundle
 npm run ui:start    # serves http://127.0.0.1:4310
 ```
 
+Parallelism only engages in **production builds**: the worker sibling files
+the pools spawn are emitted by `npm run ui:build` (and `npm run build` for the
+CLI), so the UI `workers` param and the CLI `--workers`/`-w` flag take effect
+there. Source and test mode stays single-process by design.
+
 Development mode (hot reload; Vite dev server proxies `/api` to the server):
 
 ```
