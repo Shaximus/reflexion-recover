@@ -48,3 +48,40 @@ describe("GET /api/commands", () => {
     expect(body.commands).toEqual([{ id: "test-cap", label: "test-cap", mode: "job" }]);
   });
 });
+
+describe("GET /api/jobs/:id/events", () => {
+  it("SSE stream replays a terminal done frame to a late subscriber without 500", async () => {
+    const { cfg, svc, deps } = compose();
+    svc.register({
+      capability: "echo",
+      async run(_ctx: JobContext): Promise<JobOutcome> {
+        return { status: "found", summary: { found: true }, secret: { name: "mnemonic", value: "alpha beta" } };
+      },
+    });
+    const app = createApp(cfg, deps);
+
+    // Start the echo job and let it reach its terminal state FIRST (no
+    // listener subscribes during the run)...
+    const startRes = await app.request("/api/jobs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ capability: "echo", params: {} }),
+    });
+    expect(startRes.status).toBe(202);
+    const { job } = (await startRes.json()) as { job: { jobId: string } };
+    const deadline = Date.now() + 5000;
+    let rec = svc.get(job.jobId);
+    while (Date.now() < deadline && rec !== null && (rec.status === "queued" || rec.status === "running")) {
+      await new Promise((r) => setTimeout(r, 10));
+      rec = svc.get(job.jobId);
+    }
+    expect(rec?.status).toBe("found");
+
+    // ...THEN connect: the replayed done frame must arrive synchronously and
+    // close the stream (regression lock for the c3b1aa4 TDZ fix).
+    const res = await app.request(`/api/jobs/${job.jobId}/events`);
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(text).toContain("event: done");
+  });
+});

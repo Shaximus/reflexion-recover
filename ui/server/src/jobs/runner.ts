@@ -47,7 +47,22 @@ export class JobService {
       signalCancel: () => { cancelled = true; },
     };
 
-    void this.pipeline(runner, jobId, ctx);
+    void this.pipeline(runner, jobId, ctx).catch((err: unknown) => {
+      // Unanticipated pipeline failure (e.g. registry I/O): force-fail the
+      // record so a job can never strand in running or crash the process.
+      try {
+        this.registry.transition(jobId, {
+          status: "failed",
+          result: { found: false },
+          error: err instanceof Error ? err.message : String(err),
+        });
+      } catch {
+        console.error(`ui: pipeline failure could not be recorded for ${jobId}`);
+      }
+      this.broadcaster.publish(jobId, { event: "done", data: { jobId, status: "failed" } });
+      this.broadcaster.close(jobId);
+      this.cancelers.delete(jobId);
+    });
     return record;
   }
 

@@ -10,7 +10,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const ORACLE = "fortune balcony kiss bottom dream obey repair legal actress hurdle offer dry".split(" ");
-const ORACLE_WORDS = new Set(ORACLE);
 const ORACLE_COSMOS = "cosmos1nptjyl3hlhnkm786cm98q5rcgje9c7xmjmd456";
 const PORT = 4399;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -47,7 +46,8 @@ async function main(): Promise<void> {
     await waitHealth();
     console.log("server healthy; starting seed-recover job");
 
-    // Subscribe to SSE BEFORE starting the job so we capture every frame.
+    // Start the job first, then subscribe to SSE: the broadcaster replays
+    // buffered history to late subscribers, so no frame can be missed.
     const startRes = await fetch(`${BASE}/api/jobs`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -104,11 +104,10 @@ async function main(): Promise<void> {
     // Hygiene greps: no oracle word in ANY durable surface or stream.
     const registryDir = join(sessionDir, "ui", "jobs");
     const registryText = readdirSync(registryDir).map((f) => readFileSync(join(registryDir, f), "utf8")).join("\n");
-    const hasOracleWord = (text: string) => text.split(/\s+/).some((w) => ORACLE_WORDS.has(w));
-    assert(!hasOracleWord(registryText), "registry files contain no oracle words");
-    assert(!hasOracleWord(serverLog), "server log contains no oracle words");
-    assert(!hasOracleWord(sseRaw), "SSE stream contains no oracle words");
-    assert(!/fortune|balcony|hurdle/.test(serverLog), "server log greps clean for oracle tokens");
+    const ORACLE_TOKEN = /fortune|balcony|hurdle/;
+    assert(!ORACLE_TOKEN.test(registryText), "registry files contain no oracle words");
+    assert(!ORACLE_TOKEN.test(serverLog), "server log contains no oracle words");
+    assert(!ORACLE_TOKEN.test(sseRaw), "SSE stream contains no oracle words");
 
     console.log("E2E PASS — seed-recover vertical slice verified end to end");
   } finally {

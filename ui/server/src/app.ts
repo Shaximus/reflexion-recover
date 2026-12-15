@@ -40,6 +40,8 @@ export function createApp(cfg: UiConfig, deps: AppDeps, startedAtMs: number = Da
       }
       return c.html(readFileSync(clientIndex, "utf8"));
     });
+  } else if (process.env.UI_WARN_NO_CLIENT !== "0") {
+    console.warn(`ui: client bundle not found at ${cfg.clientDir} — serving API only (run npm run ui:build)`);
   }
   return app;
 }
