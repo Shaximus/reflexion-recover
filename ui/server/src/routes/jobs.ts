@@ -48,16 +48,20 @@ export function jobsRoutes(svc: JobService, broadcaster: SseBroadcaster, _cfg: U
       start(controller) {
         const enc = new TextEncoder();
         let closed = false;
-        const off = broadcaster.subscribe(id, (e: SseEvent) => {
+        // subscribe() replays history synchronously, so a replayed "done" frame
+        // can fire this callback before subscribe() returns — hence `off` is
+        // declared outside the call and used defensively.
+        let off: (() => void) | undefined;
+        off = broadcaster.subscribe(id, (e: SseEvent) => {
           controller.enqueue(enc.encode(encodeSse(e)));
           if (e.event === "done" || e.event === "closed") {
-            off();
+            off?.();
             if (closed) return;
             closed = true;
             controller.close();
           }
         });
-        c.req.raw.signal.addEventListener("abort", () => { off(); if (closed) return; closed = true; controller.close(); });
+        c.req.raw.signal.addEventListener("abort", () => { off?.(); if (closed) return; closed = true; controller.close(); });
       },
     });
     return new Response(stream, {
