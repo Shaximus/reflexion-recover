@@ -6,6 +6,7 @@ import { decryptFile } from "../adapters/decrypt.js";
 import { runReportSync } from "../adapters/report.js";
 import { previewWipe } from "../adapters/wipe.js";
 import { runSolanaSync } from "../adapters/solana.js";
+import { runPathScanSync } from "../adapters/path-scan.js";
 import type { SecretVault } from "../secrets/vault.js";
 import type { UiConfig } from "../types.js";
 
@@ -28,10 +29,18 @@ const solanaSchema = z.object({
   keypair: z.string().min(1),
   out: z.string().min(1).optional(),
 });
+// depth is deliberately NOT z.number().int() — the handler silently clamps it
+// into the CLI's sane 1..20 range (see the route body) instead of 400ing.
+const pathScanSchema = z.object({
+  mnemonic: z.string().min(1),
+  passphrase: z.string().optional(),
+  coin: z.enum(["btc", "eth", "cosmos", "sol", "all"]).optional(),
+  depth: z.number().optional(),
+});
 
 /**
- * Sync identify + decrypt + report + wipe-preview + solana routes. Sync results are
- * never persisted (no job record, no registry entry), so the decrypt response
+ * Sync identify + decrypt + report + wipe-preview + solana + path-scan routes.
+ * Sync results are never persisted (no job record, no registry entry), so the decrypt response
  * may carry the recovered mnemonic inline in `secrets` (Cache-Control:
  * no-store); the vault stays job-only. The report response is the ReportResult
  * verbatim — the markdown is the client deliverable, not a secret, and the UI
@@ -106,6 +115,28 @@ export function syncRoutes(cfg: UiConfig, _opts: { vault?: SecretVault } = {}): 
       // The inline privateKey secret is never persisted (no-store, like decrypt).
       c.header("Cache-Control", "no-store");
       return c.json({ result, secrets });
+    } catch (err) {
+      return c.json({ error: { code: "internal", message: err instanceof Error ? err.message : String(err) } }, 500);
+    }
+  });
+  app.post("/api/sync/path-scan", async (c) => {
+    const parsed = pathScanSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: { code: "bad-request", message: "invalid params" } }, 400);
+    // Silent depth clamp to the CLI's sane 1..20 range (fractional truncated);
+    // the response echoes the EFFECTIVE depth so the client sees what ran.
+    const depth = Math.min(20, Math.max(1, Math.trunc(parsed.data.depth ?? 5)));
+    try {
+      const result = await runPathScanSync(cfg, {
+        mnemonic: parsed.data.mnemonic,
+        passphrase: parsed.data.passphrase,
+        coin: parsed.data.coin ?? "all",
+        depth,
+      });
+      // The mnemonic/passphrase are request-body secrets; groups/addresses are
+      // NOT secret, but no-store for uniformity with the other secret-adjacent
+      // sync routes. Nothing is persisted (no registry entry).
+      c.header("Cache-Control", "no-store");
+      return c.json({ result, depth });
     } catch (err) {
       return c.json({ error: { code: "internal", message: err instanceof Error ? err.message : String(err) } }, 500);
     }

@@ -116,3 +116,48 @@ describe("POST /api/sync/decrypt", () => {
     expect(body.secrets).toEqual([]);
   });
 });
+
+// The oracle mnemonic + pinned m/44'/118'/0'/0/0 cosmos address, same vectors
+// as tests/unit/path-scanner.test.ts and the Task 1 recovery-suite tests.
+const ORACLE_MNEMONIC =
+  "fortune balcony kiss bottom dream obey repair legal actress hurdle offer dry";
+const ORACLE_COSMOS = "cosmos1nptjyl3hlhnkm786cm98q5rcgje9c7xmjmd456";
+
+describe("POST /api/sync/path-scan", () => {
+  it("scans derivation paths, returns no-store, and carries the pinned cosmos address", async () => {
+    const { app } = compose();
+    const res = await post(app, "/api/sync/path-scan", { mnemonic: ORACLE_MNEMONIC });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    const body = (await res.json()) as {
+      result: {
+        ok: boolean;
+        groups: { coin: string; scheme: string; addresses: { path: string; address: string }[] }[];
+      };
+      depth: number;
+    };
+    expect(body.depth).toBe(5);
+    expect(body.result.ok).toBe(true);
+    const cosmos = body.result.groups.find((g) => g.coin === "cosmos");
+    expect(cosmos).toBeDefined();
+    expect(cosmos!.addresses.some((a) => a.address === ORACLE_COSMOS)).toBe(true);
+  });
+
+  it("silently clamps depth into 1..20 and echoes the effective depth", async () => {
+    const { app } = compose();
+    const low = await post(app, "/api/sync/path-scan", { mnemonic: ORACLE_MNEMONIC, coin: "cosmos", depth: 0 });
+    expect(low.status).toBe(200);
+    expect(((await low.json()) as { depth: number }).depth).toBe(1);
+    const high = await post(app, "/api/sync/path-scan", { mnemonic: ORACLE_MNEMONIC, coin: "cosmos", depth: 999 });
+    expect(high.status).toBe(200);
+    expect(((await high.json()) as { depth: number }).depth).toBe(20);
+  });
+
+  it("rejects invalid params (missing mnemonic, bad coin) with a generic 400", async () => {
+    const { app } = compose();
+    const missing = await post(app, "/api/sync/path-scan", {});
+    expect(missing.status).toBe(400);
+    const badCoin = await post(app, "/api/sync/path-scan", { mnemonic: ORACLE_MNEMONIC, coin: "doge" });
+    expect(badCoin.status).toBe(400);
+  });
+});

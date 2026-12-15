@@ -37,6 +37,10 @@ const paramsSchema = z.object({
  * clean failed outcome naming the path. The DEFAULT allowedRoots are
  * [homedir, tmpdir] — external-drive images (/mnt, /media) need a
  * UI_ALLOWED_ROOTS extension to be carveable.
+ *
+ * candidateCount counts structural fragments only; a plaintext-only carve
+ * writes secret .txt files with candidateCount 0 — the outputDir browse
+ * (Task 6) is the operator's source of truth.
  */
 export const forensicsRunner: JobRunner = {
   capability: "forensics",
