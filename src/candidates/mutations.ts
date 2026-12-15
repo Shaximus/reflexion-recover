@@ -328,9 +328,10 @@ export function compoundMutations(base: string, profile: PasswordProfile): strin
 }
 
 /**
- * Expand a set of year strings into all common date-format patterns.
- * E.g. "2022" → ["2022", "22", "0122", "0222", ..., "1222",
- *                 "012022", ..., "122022", "01222", ..., "12222"]
+ * Expand a set of year strings into common date-format patterns. A valid
+ * 4-digit year "2022" yields: the year and 2-char "22"; MM+YYYY and MM+YY
+ * for all 12 months; DD+MM+YYYY and DD+MM+YY for DD ∈ {"01", "15"}.
+ * Non-4-digit input passes through unchanged.
  */
 export function expandYearPatterns(years: string[]): string[] {
   const out: string[] = [];
