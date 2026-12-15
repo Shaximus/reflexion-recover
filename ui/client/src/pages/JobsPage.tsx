@@ -185,9 +185,9 @@ function Detail({ jobId, onDone }: { jobId: string; onDone: (job: JobDTO) => voi
   );
 }
 
-export function JobsPage() {
+export function JobsPage({ initialSelectedJobId }: { initialSelectedJobId?: string } = {}) {
   const [jobs, setJobs] = useState<JobDTO[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialSelectedJobId ?? null);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(() => {

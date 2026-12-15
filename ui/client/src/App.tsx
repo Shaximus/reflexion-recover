@@ -1,12 +1,87 @@
+import { useEffect, useState } from "react";
+import { getManifest } from "./api/client";
+import type { ManifestCommandDTO } from "./api/client";
+import { DashboardPage } from "./pages/DashboardPage";
 import { JobsPage } from "./pages/JobsPage";
 
+function ComingSoonCard({ id }: { id: string }) {
+  return (
+    <div className="p-4">
+      <div className="border border-neutral-800 rounded p-4 text-sm text-slate-400">
+        <span className="font-mono text-slate-200">{id}</span> — page coming in M2.5
+      </div>
+    </div>
+  );
+}
+
+/**
+ * App shell: manifest-driven sidebar (Dashboard | Jobs | one entry per
+ * manifest command) + content switch. View state via React state — no router
+ * dependency. The manifest is fetched on mount; on failure the sidebar shows
+ * Dashboard | Jobs only plus a warning line.
+ *
+ * Tasks 7-8 wire the pipeline pages into renderView below by adding imports
+ * and `case` entries; ids without a page render the placeholder card.
+ */
 export default function App() {
+  const [view, setView] = useState<string>("dashboard");
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [commands, setCommands] = useState<ManifestCommandDTO[]>([]);
+  const [manifestFailed, setManifestFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    getManifest()
+      .then(({ commands: list }) => { if (!cancelled) setCommands(list); })
+      .catch(() => { if (!cancelled) setManifestFailed(true); });
+    return () => { cancelled = true; };
+  }, []);
+
+  // seed-recover's launcher lives on the Jobs page (M1), so its entry routes there.
+  const openCommand = (id: string) => setView(id === "seed-recover" ? "jobs" : id);
+  const openJob = (jobId: string) => { setSelectedJobId(jobId); setView("jobs"); };
+
+  const navItem = (key: string, label: string, active: boolean, onClick: () => void) => (
+    <button
+      className={`w-full text-left px-3 py-1.5 text-sm rounded ${active ? "bg-neutral-800 text-slate-100" : "text-slate-300 hover:bg-neutral-900"}`}
+      onClick={onClick}
+    >
+      {label}
+    </button>
+  );
+
+  const renderView = () => {
+    switch (view) {
+      case "dashboard":
+        return <DashboardPage commands={commands} onOpenCommand={openCommand} onOpenJob={openJob} />;
+      case "jobs":
+        return <JobsPage initialSelectedJobId={selectedJobId ?? undefined} />;
+      // Tasks 7-8 add pipeline page cases here (intake, identify, crack, decrypt, report, wipe).
+      default:
+        return <ComingSoonCard id={view} />;
+    }
+  };
+
   return (
     <div className="min-h-screen bg-neutral-950 text-slate-100">
       <header className="border-b border-neutral-800 px-4 py-3 font-semibold">
         reflexion-recover — operator UI
       </header>
-      <JobsPage />
+      <div className="flex items-start">
+        <aside className="w-52 shrink-0 border-r border-neutral-800 p-2 space-y-1">
+          {navItem("dashboard", "Dashboard", view === "dashboard", () => setView("dashboard"))}
+          {navItem("jobs", "Jobs", view === "jobs", () => { setSelectedJobId(null); setView("jobs"); })}
+          {commands.length > 0 && (
+            <div className="pt-2 mt-2 border-t border-neutral-800 space-y-1">
+              {commands.map((c) => navItem(c.id, c.label, view === c.id, () => openCommand(c.id)))}
+            </div>
+          )}
+          {manifestFailed && (
+            <div className="pt-2 text-xs text-amber-500">manifest unavailable — command list hidden</div>
+          )}
+        </aside>
+        <main className="flex-1 min-w-0">{renderView()}</main>
+      </div>
     </div>
   );
 }
