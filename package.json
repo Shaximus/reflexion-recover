@@ -14,6 +14,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "benchmark": "tsx scripts/benchmark.ts",
+    "bench:pool": "tsx scripts/bench-pool.ts",
     "gen-fixture": "tsx scripts/generate-test-vault.ts",
     "ui:typecheck": "tsc -p ui/server --noEmit && tsc -p ui/client --noEmit",
     "ui:test": "vitest run --config ui/vitest.config.ts",
