@@ -2,7 +2,7 @@
 //
 // OFFLINE ONLY. Exercises the command handlers directly (no process spawn) to
 // prove:
-//   - the program registers all 7 subcommands,
+//   - the program registers all 9 subcommands,
 //   - `recover identify` classifies the synthetic keplr vault as "keplr",
 //   - `recover decrypt` with the correct password + correct expected address
 //     reports CONFIRMED, and — critically (guide §8.4) — the recovered
@@ -68,7 +68,7 @@ describe("recover CLI — smoke", () => {
 
   const answers = loadAnswers();
 
-  it("registers all 8 subcommands", () => {
+  it("registers all 9 subcommands", () => {
     const program = buildProgram();
     const names = program.commands.map((c) => c.name()).sort();
     expect(names).toEqual(
@@ -76,6 +76,7 @@ describe("recover CLI — smoke", () => {
         "identify",
         "crack",
         "seed-recover",
+        "passphrase-crack",
         "decrypt",
         "intake",
         "forensics",
@@ -83,7 +84,7 @@ describe("recover CLI — smoke", () => {
         "wipe",
       ])
     );
-    expect(names).toHaveLength(8);
+    expect(names).toHaveLength(9);
   });
 
   it("identify reports the synthetic vault as keplr", async () => {

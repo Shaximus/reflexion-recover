@@ -1,0 +1,221 @@
+// `recover passphrase-crack --mnemonic "<phrase>" --address <addr> --coin <btc|eth|cosmos>
+//   --profile <profile.json> [--addresses <n>] [--no-gpu]`
+//
+// OFFLINE ONLY. The mnemonic is CORRECT but carries a forgotten BIP-39
+// passphrase (25th word). The passphrase is a password: candidate guesses
+// come from the existing profile + candidate generator, and each guess is
+// verified by PBKDF2 seed derivation + address derivation against the known
+// address until one matches.
+//
+// SECURITY (guide §8.4): the input mnemonic AND the recovered passphrase are
+// secrets — terminal only via `logger.reportSecret`, never to a log file and
+// never carried in the returned {@link PassphraseCrackOutcome} (boolean
+// `passphraseRecovered` only). Progress lines carry counts only.
+
+import { Command } from "commander";
+import { green, red, gray } from "../colors.js";
+import { mnemonicToSeedSync } from "bip39";
+
+import { crackPassphrase, DEFAULT_ADDRESS_COUNT } from "../../seed-recover/passphrase-engine.js";
+import { deriveAddresses, matchesAddress, validateCoin } from "../../seed-recover/derive.js";
+import { buildContextFromCommand } from "../context.js";
+
+import type { CliContext } from "../context.js";
+
+export interface PassphraseCrackInput {
+  /** The correct BIP-39 mnemonic (secret). */
+  mnemonic: string;
+  /** Known address derived from mnemonic + passphrase (the oracle). */
+  address: string;
+  /** btc | eth | cosmos. */
+  coin: string;
+  /** Path to the password profile JSON (candidate source). */
+  profile: string;
+  /** Address indices derived per path; 1 by default (see engine comment). */
+  addresses?: number;
+  /** GPU (hashcat) fast-path; undefined/true = enabled, false = CPU-only. */
+  gpu?: boolean;
+  ctx: CliContext;
+}
+
+export interface PassphraseCrackOutcome {
+  ok: boolean;
+  found: boolean;
+  /** Whether the passphrase was recovered (boolean only — never the value). */
+  passphraseRecovered: boolean;
+  /** Total candidate passphrases derived + compared. */
+  candidatesTested: number;
+  elapsedMs: number;
+  /** Candidates per second. */
+  throughput: number;
+  reportLines: string[];
+  error?: string;
+}
+
+/**
+ * Run the passphrase-crack command: validate the mnemonic, run the cracking
+ * engine, and print status + the recovered passphrase to the terminal ONLY.
+ */
+export async function runPassphraseCrack(
+  input: PassphraseCrackInput
+): Promise<PassphraseCrackOutcome> {
+  const { ctx } = input;
+  const { logger } = ctx;
+  const lines: string[] = [];
+
+  const emit = (line: string): void => {
+    lines.push(line);
+    logger.report(line);
+  };
+
+  const fail = (message: string): PassphraseCrackOutcome => {
+    logger.error(message);
+    emit(red(message));
+    return {
+      ok: false,
+      found: false,
+      passphraseRecovered: false,
+      candidatesTested: 0,
+      elapsedMs: 0,
+      throughput: 0,
+      reportLines: lines,
+      error: message,
+    };
+  };
+
+  // 1. Parse inputs (fail fast, before any candidate work).
+  let coin: ReturnType<typeof validateCoin>;
+  let addresses: number | undefined;
+  try {
+    coin = validateCoin(input.coin);
+    if (input.addresses !== undefined) {
+      addresses = input.addresses;
+    }
+  } catch (err) {
+    // Engine/derive errors already carry their own module prefix.
+    return fail((err as Error).message);
+  }
+
+  emit(
+    green(
+      `passphrase-crack: cracking the BIP-39 passphrase for ${coin} address ${input.address} ` +
+        `(profile: ${input.profile}; ${addresses ?? DEFAULT_ADDRESS_COUNT} address index/paths per candidate)`
+    )
+  );
+
+  // 2. Run the engine. Progress lines are NON-sensitive (counts + timing only).
+  let lastProgressLog = 0;
+  let result;
+  try {
+    result = await crackPassphrase({
+      mnemonic: input.mnemonic,
+      knownAddress: input.address,
+      coin,
+      profileFile: input.profile,
+      addressCount: addresses,
+      // TODO(future): GPU fast-path (hashcat BIP-39 modes) — CPU-only today,
+      // so --no-gpu is an honest no-op for now.
+      gpu: input.gpu !== false,
+      onProgress: (p) => {
+        const now = Date.now();
+        if (now - lastProgressLog >= 1000) {
+          lastProgressLog = now;
+          logger.info(
+            `passphrase-crack: tested ${p.tested} candidates, elapsed ${(p.elapsedMs / 1000).toFixed(1)}s`
+          );
+        }
+      },
+    });
+  } catch (err) {
+    return fail((err as Error).message);
+  }
+
+  // 3. Summary logging (safe for a log file — no secrets).
+  logger.info(
+    `passphrase-crack: tested ${result.candidatesTested} candidates in ${result.elapsedMs}ms ` +
+      `(${result.throughput.toFixed(1)}/s) found=${result.found}`
+  );
+
+  if (!result.found || result.passphrase === null) {
+    emit(
+      red(
+        `not found — no candidate passphrase derived ${coin} address ${input.address} ` +
+          `(tried the profile's candidates; raise --addresses or enrich the profile if the address is beyond index 0)`
+      )
+    );
+    return {
+      ok: true,
+      found: false,
+      passphraseRecovered: false,
+      candidatesTested: result.candidatesTested,
+      elapsedMs: result.elapsedMs,
+      throughput: result.throughput,
+      reportLines: lines,
+    };
+  }
+
+  // 4. FOUND — print the verification line, then the secret (terminal only).
+  emit(green(`✓ FOUND the passphrase (verified against ${input.address})`));
+  logger.reportSecret(`  passphrase (terminal only): ${result.passphrase}`);
+
+  // Derived addresses are NOT secrets: show the matched index of every path.
+  try {
+    const seed = mnemonicToSeedSync(input.mnemonic, result.passphrase);
+    for (const derived of deriveAddresses(seed, coin, addresses ?? DEFAULT_ADDRESS_COUNT)) {
+      if (matchesAddress(derived.address, input.address, coin)) {
+        emit(gray(`  matched ${coin} (${derived.format} ${derived.path}): ${derived.address}`));
+      }
+    }
+  } catch {
+    // Display-only: a derivation hiccup must not undo the recovery.
+  }
+
+  return {
+    ok: true,
+    found: true,
+    passphraseRecovered: true,
+    candidatesTested: result.candidatesTested,
+    elapsedMs: result.elapsedMs,
+    throughput: result.throughput,
+    reportLines: lines,
+  };
+}
+
+/**
+ * Register `recover passphrase-crack --mnemonic ... --address ... --coin ...
+ * --profile <profile.json> [--addresses <n>] [--no-gpu]`.
+ */
+export function registerPassphraseCrack(program: Command): void {
+  program
+    .command("passphrase-crack")
+    .description(
+      "Recover a forgotten BIP-39 passphrase (25th word) from candidates in a profile, verified against a known address"
+    )
+    .requiredOption("--mnemonic <phrase>", 'the correct BIP-39 mnemonic (e.g. "fortune balcony kiss bottom dream obey repair legal actress hurdle offer dry")')
+    .requiredOption("--address <addr>", "known address derived from mnemonic + passphrase (the oracle)")
+    .requiredOption("--coin <coin>", "chain to derive: btc | eth | cosmos")
+    .requiredOption("--profile <profile.json>", "password profile JSON feeding the candidate generator")
+    .option(
+      "--addresses <n>",
+      `address indices derived per path per candidate (default ${DEFAULT_ADDRESS_COUNT}; raise to match an address beyond index 0)`
+    )
+    .option(
+      "--no-gpu",
+      "GPU acceleration — passphrase cracking is CPU-only today, so this flag is an accepted no-op"
+    )
+    .action((opts: Record<string, unknown>, command: Command) => {
+      const ctx = buildContextFromCommand(command);
+      void runPassphraseCrack({
+        mnemonic: String(opts.mnemonic),
+        address: String(opts.address),
+        coin: String(opts.coin),
+        profile: String(opts.profile),
+        addresses: opts.addresses !== undefined ? Number(opts.addresses) : undefined,
+        gpu: opts.gpu !== false,
+        ctx,
+      }).catch((err: Error) => {
+        ctx.logger.error(`passphrase-crack: ${err.message}`);
+        process.exitCode = 1;
+      });
+    });
+}
