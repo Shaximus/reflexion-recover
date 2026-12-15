@@ -21,6 +21,12 @@ export interface JobResultSummary {
   /** Pre-flight detection confidence, 0..1 (crack). */
   detected?: number;
   addresses?: string[];
+  /** Coin the recovery targeted (recovery-suite jobs). */
+  coin?: string;
+  /** Oracle address — non-secret (recovery-suite jobs). */
+  address?: string;
+  /** Skipped out-of-range keys (brain-crack). */
+  invalidKeysSkipped?: number;
   note?: string;
 }
 

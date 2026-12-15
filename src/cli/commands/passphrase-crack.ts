@@ -13,9 +13,11 @@
 // stdin. Exactly one source is required.
 //
 // SECURITY (guide §8.4): the input mnemonic AND the recovered passphrase are
-// secrets — terminal only via `logger.reportSecret`, never to a log file and
-// never carried in the returned {@link PassphraseCrackOutcome} (boolean
-// `passphraseRecovered` only). Progress lines carry counts only.
+// secrets — terminal only via `logger.reportSecret`, never to a log file. The
+// returned {@link PassphraseCrackOutcome} carries the recovered value in the
+// additive optional `passphrase` field (UI vault plumbing, M3 — the CLI
+// ignores it); the CLI-facing signal stays the boolean `passphraseRecovered`.
+// Progress lines carry counts only.
 
 import { Command } from "commander";
 import { green, red, gray } from "../colors.js";
@@ -47,8 +49,14 @@ export interface PassphraseCrackInput {
 export interface PassphraseCrackOutcome {
   ok: boolean;
   found: boolean;
-  /** Whether the passphrase was recovered (boolean only — never the value). */
+  /** Whether the passphrase was recovered (boolean signal — the CLI uses this). */
   passphraseRecovered: boolean;
+  /**
+   * The recovered passphrase — ONLY on found:true. Additive UI plumbing
+   * (M3): lets the operator UI vault expose the secret; the CLI ignores it.
+   * Same secret-handling rules as above.
+   */
+  passphrase?: string;
   /** Total candidate passphrases derived + compared. */
   candidatesTested: number;
   elapsedMs: number;
@@ -180,6 +188,7 @@ export async function runPassphraseCrack(
     ok: true,
     found: true,
     passphraseRecovered: true,
+    passphrase: result.passphrase,
     candidatesTested: result.candidatesTested,
     elapsedMs: result.elapsedMs,
     throughput: result.throughput,

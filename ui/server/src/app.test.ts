@@ -74,9 +74,9 @@ describe("GET /api/commands", () => {
     expect(body.commands.every((cmd) => cmd.mode === "sync")).toBe(true);
   });
 
-  it("serves the full seven-entry manifest once every job runner is registered", async () => {
+  it("serves the full nine-entry manifest once every job runner is registered", async () => {
     const { cfg, svc, deps } = compose();
-    for (const capability of ["seed-recover", "crack", "wipe"]) {
+    for (const capability of ["seed-recover", "crack", "wipe", "passphrase-crack", "brain-crack"]) {
       svc.register({
         capability,
         async run(_ctx: JobContext): Promise<JobOutcome> {
@@ -98,6 +98,8 @@ describe("GET /api/commands", () => {
       { id: "crack", label: "Crack", mode: "job", endpoint: "/api/jobs" },
       { id: "report", label: "Generate Report", mode: "sync", endpoint: "/api/sync/report" },
       { id: "wipe", label: "Secure Wipe", mode: "job", endpoint: "/api/jobs" },
+      { id: "passphrase-crack", label: "Passphrase Crack", mode: "job", endpoint: "/api/jobs" },
+      { id: "brain-crack", label: "Brain Crack", mode: "job", endpoint: "/api/jobs" },
     ]);
   });
 });

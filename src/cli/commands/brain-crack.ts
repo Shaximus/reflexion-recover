@@ -9,9 +9,11 @@
 // until one matches.
 //
 // SECURITY (guide §8.4): the recovered passphrase is a secret — terminal
-// only via `logger.reportSecret`, never to a log file and never carried in
-// the returned {@link BrainCrackOutcome} (boolean `passphraseRecovered`
-// only). Progress lines carry counts only.
+// only via `logger.reportSecret`, never to a log file. The returned
+// {@link BrainCrackOutcome} carries the recovered value in the additive
+// optional `passphrase` field (UI vault plumbing, M3 — the CLI ignores it);
+// the CLI-facing signal stays the boolean `passphraseRecovered`. Progress
+// lines carry counts only.
 
 import { Command } from "commander";
 import { green, red, gray } from "../colors.js";
@@ -42,8 +44,14 @@ export interface BrainCrackInput {
 export interface BrainCrackOutcome {
   ok: boolean;
   found: boolean;
-  /** Whether the passphrase was recovered (boolean only — never the value). */
+  /** Whether the passphrase was recovered (boolean signal — the CLI uses this). */
   passphraseRecovered: boolean;
+  /**
+   * The recovered passphrase — ONLY on found:true. Additive UI plumbing
+   * (M3): lets the operator UI vault expose the secret; the CLI ignores it.
+   * Same secret-handling rules as above.
+   */
+  passphrase?: string;
   /** Total candidate passphrases hashed + derived + compared. */
   candidatesTested: number;
   /** Keys outside [1, n-1] skipped (expected ~0, p ~ 2^-128). */
@@ -172,6 +180,7 @@ export async function runBrainCrack(input: BrainCrackInput): Promise<BrainCrackO
     ok: true,
     found: true,
     passphraseRecovered: true,
+    passphrase: result.passphrase,
     candidatesTested: result.candidatesTested,
     invalidKeysSkipped: result.invalidKeysSkipped,
     elapsedMs: result.elapsedMs,
