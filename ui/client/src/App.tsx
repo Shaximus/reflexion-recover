@@ -6,6 +6,9 @@ import { JobsPage } from "./pages/JobsPage";
 import { IntakePage } from "./pages/IntakePage";
 import { IdentifyPage } from "./pages/IdentifyPage";
 import { CrackPage } from "./pages/CrackPage";
+import { PassphraseCrackPage } from "./pages/PassphraseCrackPage";
+import { BrainCrackPage } from "./pages/BrainCrackPage";
+import { KeyForensicsPage } from "./pages/KeyForensicsPage";
 import { DecryptPage } from "./pages/DecryptPage";
 import { ReportPage } from "./pages/ReportPage";
 import { WipePage } from "./pages/WipePage";
@@ -16,7 +19,10 @@ import { WipePage } from "./pages/WipePage";
  * dependency. The manifest is fetched on mount; on failure the sidebar shows
  * Dashboard | Jobs only plus a warning line.
  *
- * Every manifest command id now has a page (Task 8 completed the surface).
+ * The M1/M2 pipeline commands have pages; M3 Task 5 added passphrase-crack,
+ * brain-crack and key-forensics. The remaining recovery-suite ids
+ * (artifacts, solana, forensics, path-scan) render an empty pane until M3
+ * Task 6.
  */
 export default function App() {
   const [view, setView] = useState<string>("dashboard");
@@ -57,6 +63,12 @@ export default function App() {
         return <IdentifyPage />;
       case "crack":
         return <CrackPage />;
+      case "passphrase-crack":
+        return <PassphraseCrackPage />;
+      case "brain-crack":
+        return <BrainCrackPage />;
+      case "key-forensics":
+        return <KeyForensicsPage />;
       case "decrypt":
         return <DecryptPage />;
       case "report":
