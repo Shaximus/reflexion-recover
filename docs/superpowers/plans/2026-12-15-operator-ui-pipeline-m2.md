@@ -542,7 +542,7 @@ app.post("/api/sync/identify", async (c) => {
 - [ ] All six pipeline commands reachable in the UI with passing smoke checks (Task 9 walkthrough evidence)
 - [ ] Root suite green (366 + new root tests / 3 sanctioned / 1 skipped); ui:test, ui:typecheck, ui:build, ui:e2e green
 - [ ] Manifest lists 7 command surfaces (seed-recover, intake, identify, crack, decrypt, report, wipe)
-- [ ] src/ delta is exactly: CrackOutcome.password, DecryptResult.mnemonic, CrackOptions.shouldCancel, CrackResult.cancelled (+ Task 1's runner .catch in ui/) — all additive; CLI untouched
+- [ ] src/ delta is exactly: CrackOutcome.password, CrackOutcome.cancelled, DecryptResult.mnemonic, CrackOptions.shouldCancel, CrackResult.cancelled, CrackInput.shouldCancel (+ Task 1's runner .catch in ui/) — all additive; CLI untouched (exit criteria corrected at final review: the two CrackInput/CrackOutcome extras are required by Task 4's threading)
 - [ ] M1 carry-forwards landed (pipeline .catch guard, clientDir warning, e2e comment+greps, replay-after-done test)
 - [ ] No new runtime dependencies
 
