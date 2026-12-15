@@ -23,6 +23,8 @@
 //   recover forensics <image>       (carve wallet fragments)
 //   recover artifacts <paths...>     (scan browser/clipboard/shell/export/note artifacts)
 //   recover key-forensics --mode <wif-repair|xprv-repair|nonce-reuse|bip85>
+//   recover solana --keypair <file|base58-string> [--out <keypair.json>]
+//     (Solana keypair import — no password; emits the Phantom-format private key)
 //   recover report <session-dir>   (client deliverable; md + .enc, pdf optional)
 //   recover wipe <session-dir>     (shred the session dir; --dry-run to preview)
 
@@ -39,6 +41,7 @@ import { registerIntake } from "./commands/intake.js";
 import { registerForensics } from "./commands/forensics.js";
 import { registerArtifacts } from "./commands/artifacts.js";
 import { registerKeyForensics } from "./commands/key-forensics.js";
+import { registerSolana } from "./commands/solana.js";
 import { registerReport } from "./commands/report.js";
 import { registerWipe } from "./commands/wipe.js";
 
@@ -65,6 +68,7 @@ export function buildProgram(): Command {
   registerForensics(program);
   registerArtifacts(program);
   registerKeyForensics(program);
+  registerSolana(program);
   registerReport(program);
   registerWipe(program);
 

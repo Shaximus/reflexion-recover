@@ -12,6 +12,9 @@ import { ElectrumPlugin } from "../plugins/electrum/plugin.js";
 import { MetamaskPlugin } from "../plugins/metamask/plugin.js";
 import { Bip38Plugin } from "../plugins/bip38/plugin.js";
 import { AegisPlugin } from "../plugins/aegis/plugin.js";
+import { CosmostationPlugin } from "../plugins/cosmostation/plugin.js";
+import { ExodusPlugin } from "../plugins/exodus/plugin.js";
+import { EternlPlugin } from "../plugins/eternl/plugin.js";
 
 /**
  * Type → plugin instances. Extend this map (never the pipeline) to support more
@@ -19,13 +22,22 @@ import { AegisPlugin } from "../plugins/aegis/plugin.js";
  */
 const registry = new Map<WalletType, WalletPlugin>();
 
-// Keplr, Bitcoin Core, Electrum, MetaMask, BIP-38, and Aegis are implemented.
+// Keplr, Bitcoin Core, Electrum, MetaMask, BIP-38, Aegis, Cosmostation,
+// Exodus, and Eternl are implemented.
 registry.set("keplr", new KeplrPlugin());
 registry.set("bitcoin-core", new BitcoinCorePlugin());
 registry.set("electrum", new ElectrumPlugin());
 registry.set("metamask", new MetamaskPlugin());
 registry.set("bip38", new Bip38Plugin());
 registry.set("aegis", new AegisPlugin());
+registry.set("cosmostation", new CosmostationPlugin());
+registry.set("exodus", new ExodusPlugin());
+registry.set("eternl", new EternlPlugin());
+// Leap Wallet is a Keplr fork: a Leap vault is Keplr-shaped, so the detector
+// classifies it as "keplr" and the Keplr decryptor already accepts it. This
+// alias lets callers request the same decryptor explicitly under the Leap
+// name (task-h H4 decision — near-zero code, per the R1 ruling).
+registry.set("leap", new KeplrPlugin());
 
 /**
  * Resolve the {@link WalletPlugin} for a wallet type.

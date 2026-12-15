@@ -5,8 +5,9 @@
 // side effects. The detection strategy layers the strongest evidence first:
 //
 //   1. File extension (.dat, .json, .ldb, .btc)  — weak hint (0.6 or less)
-//   2. Magic bytes (BerkeleyDB / SQLite / LevelDB) — strong (0.8)
-//   3. JSON key patterns (keplr / metamask / electrum / bitcoin-core) — strongest (0.95+)
+//   2. Magic bytes (BerkeleyDB / SQLite / SECO) — strong (0.8-0.9)
+//   3. JSON key patterns (keplr / metamask / electrum / bitcoin-core /
+//      cosmostation / eternl / aegis) — strongest (0.9+)
 //   4. Base58Check string starting with "6P" (BIP-38) — strong (0.92)
 //
 // The final verdict is the HIGHEST-confidence signal, so a strong JSON/magic
@@ -182,6 +183,27 @@ function signalFromMagic(bytes: Buffer | null): Signal | null {
     }
   }
 
+  // Exodus seed.seco (SECO v0 container): "SECO" magic at offset 0. The 4-byte
+  // magic is unique among the formats here (JSON files start with `{`, BDB and
+  // SQLite have their own magics). The version tag lives at [12]=len, [13..].
+  if (bytes.length >= 4 && bytes.subarray(0, 4).toString("ascii") === "SECO") {
+    let version: string | null = null;
+    try {
+      const tagLen = bytes[12] ?? 0;
+      if (tagLen > 0 && bytes.length >= 13 + tagLen) {
+        version = bytes.toString("utf8", 13, 13 + tagLen);
+      }
+    } catch {
+      version = null;
+    }
+    return {
+      type: "exodus",
+      confidence: 0.9,
+      version,
+      extractedParams: { magic: "seco" },
+    };
+  }
+
   return null;
 }
 
@@ -249,6 +271,31 @@ function signalFromJson(text: string | null): Signal | null {
   // -- Bitcoin Core: `mkey` record. --
   if (isPlainObject(json.mkey)) {
     return { type: "bitcoin-core", confidence: 0.95, version, extractedParams: json };
+  }
+
+  // -- Cosmostation extension vault: `encryptedMnemonic` at top level or inside
+  //    a `userAccounts` array (each entry carrying it). Field names are unique
+  //    to Cosmostation (verified in cosmostation-chrome-extension source). --
+  const hasTopEncryptedMnemonic = typeof json.encryptedMnemonic === "string";
+  const userAccounts = Array.isArray(json.userAccounts) ? json.userAccounts : [];
+  const hasUserAccountMnemonic = userAccounts.some(
+    (entry) =>
+      isPlainObject(entry) && typeof entry.encryptedMnemonic === "string"
+  );
+  if (hasTopEncryptedMnemonic || hasUserAccountMnemonic) {
+    return { type: "cosmostation", confidence: 0.95, version, extractedParams: json };
+  }
+
+  // -- Eternl (Cardano): top-level PBKDF2 salt + ChaCha20-Poly1305 nonce/tag +
+  //    an encrypted root-key blob. The top-level `nonce` + `tag` combination is
+  //    unique here (MetaMask's crypto block uses kdfparams/mac, no nonce). --
+  const hasEternlShape =
+    typeof json.salt === "string" &&
+    typeof json.nonce === "string" &&
+    (typeof json.tag === "string" || typeof json.authTag === "string" || typeof json.mac === "string") &&
+    (typeof json.encrypted === "string" || typeof json.cipherText === "string" || typeof json.ct === "string");
+  if (hasEternlShape) {
+    return { type: "eternl", confidence: 0.94, version, extractedParams: json };
   }
 
   // -- Aegis Authenticator: top-level `header` holding `slots`, plus a `db` field. --

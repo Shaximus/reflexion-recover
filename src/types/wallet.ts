@@ -13,6 +13,15 @@ export type WalletType =
   | "metamask"
   | "bip38"
   | "aegis"
+  | "cosmostation"
+  | "exodus"
+  | "eternl"
+  /**
+   * Leap Wallet — a Keplr fork. A Leap vault is Keplr-shaped, so detection
+   * classifies it as "keplr"; this alias exists so callers can request the
+   * Keplr decryptor explicitly under the Leap name (see registry.ts).
+   */
+  | "leap"
   | "unknown";
 
 /**

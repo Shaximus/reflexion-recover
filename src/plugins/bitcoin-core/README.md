@@ -127,3 +127,26 @@ The chain is verified against the synthetic fixture
 `scripts/gen-bitcoin-core-fixture.ts` with the same scheme): the known password
 `BitcoinCore_Wallet_2020` decrypts to the master key, recovers the `ckey`
 private key, and re-derives the matching legacy + segwit addresses.
+
+## Bitcoin Core forks: Dogecoin / Litecoin wallet.dat (task-h H6)
+
+Dogecoin, Litecoin and most Bitcoin forks reuse Bitcoin Core's BDB `wallet.dat`
+structure unchanged, and this plugin's key extraction is **chain-agnostic**:
+
+- The `mkey` record (PBKDF2-HMAC-SHA512 → AES-256-CBC master key) and the
+  `ckey` records (AES-256-CBC private keys under the master key) carry **no
+  chain-specific fields** — the same code recovers the raw 32-byte private keys
+  from an LTC or DGE `wallet.dat`. Hashcat's `-m 11300` documents the same:
+  "Bitcoin / Litecoin wallet.dat".
+- What differs per chain is only the **address-encoding layer**: `deriveBitcoinAddresses()`
+  above hardcodes the Bitcoin mainnet prefixes (`1...` P2PKH via
+  `bitcoin.pubKeyHash`, `bc1...` bech32). Litecoin/Dogecoin addresses would need
+  their own version bytes / bech32 HRPs (LTC: `ltc1...`; DGE has no segwit).
+
+**Decision (H6):** keys from LTC/DGE `wallet.dat` files are fully covered by
+this plugin today — `recover crack`/`decrypt` on such a file recovers the
+private keys, which import into any LTC/DGE client. Address re-derivation for
+altcoins is intentionally NOT implemented (a wallet.dat does not record which
+chain produced it, so a chain hint would be required — low value, per the
+task brief's "do not gold-plate"). The recovered private keys are the
+spend-relevant output; addresses can be re-derived by the destination wallet.
