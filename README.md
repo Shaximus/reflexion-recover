@@ -48,7 +48,7 @@ recover decrypt <wallet-file> --password <pw> [--expected-address <addr>]
 recover forensics <image>              # carve wallet files from disk images (Phase 3)
 recover report <session-dir> --format md  # client deliverable
 recover seed-recover --phrase-file <path> --address <addr> --coin <btc|eth|cosmos>  # recover a BIP-39 mnemonic with 1-4 unknown words
-recover passphrase-crack --mnemonic-file <path> --address <addr> --profile <profile.json>  # recover a forgotten BIP-39 passphrase (25th word)
+recover passphrase-crack --mnemonic-file <path> --address <addr> --coin <btc|eth|cosmos> --profile <profile.json>  # recover a forgotten BIP-39 passphrase (25th word)
 recover path-scan --mnemonic-file <path>  # derive addresses across ALL standard derivation paths (offline)
 recover brain-crack --address <addr> --coin <btc|eth> --profile <profile.json>  # recover a brain-wallet passphrase (key = SHA256(passphrase))
 recover artifacts <path...>             # scan local secret-bearing artifacts for mnemonics and raw keys (offline, read-only)
@@ -57,9 +57,12 @@ recover solana --keypair <file|secret>  # import a Solana keypair export and emi
 ```
 
 All secret-carrying commands (`seed-recover`, `passphrase-crack`, `path-scan`,
-`key-forensics`) accept their mnemonic/phrase/passphrase via `--<flag>-file`
-(recommended; `chmod 600`) or `--<flag>-stdin` instead of a literal argv value:
-argv is visible in `ps aux` and lands in shell history.
+`key-forensics`) accept their secret via `--<flag>-file` (recommended; `chmod 600`)
+or `--<flag>-stdin` instead of a literal argv value: argv is visible in `ps aux`
+and lands in shell history. `seed-recover` uses the `--phrase-*` family;
+`passphrase-crack` and `path-scan` use `--mnemonic-*` (path-scan also takes
+`--passphrase-*`); `key-forensics` has only the mnemonic family (`--mnemonic-*`,
+bip85 mode) — its `--key` and `--seed-hex` ride argv with no file/stdin form.
 
 Network forensics (see `docs/NETFORENSICS.md`):
 
