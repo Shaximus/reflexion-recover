@@ -236,17 +236,20 @@ export function formatScrypt(
  * Offload a batch of candidate passwords to a local `hashcat` instance.
  *
  * @param mode       hashcat `-m` mode (e.g. 11700 for raw scrypt / BIP-38).
- * @param salt       the wallet salt bytes (used to construct the hash input).
+ * @param hashLine   the pre-formatted hash line (mode-specific; produced by a
+ *                   plugin's hashcatLine() and the format* helpers above).
  * @param candidates the candidate passwords to test (written to a temp wordlist).
  * @returns          the matching password, or null if none matched / hashcat
  *                   is unavailable / on any error or timeout.
  *
  * GUARANTEED: never throws. Returns null (CPU fallback) when hashcat is
  * unavailable, when there are no candidates, or on any subprocess error.
+ * A null result does NOT prove the password is absent from the list — the
+ * caller must still verify candidates on the CPU path.
  */
 export async function runHashcat(
   mode: number,
-  salt: Buffer,
+  hashLine: string,
   candidates: string[],
   timeoutMs: number = DEFAULT_TIMEOUT_MS
 ): Promise<string | null> {
@@ -256,23 +259,30 @@ export async function runHashcat(
     // Guard 2: nothing to test.
     if (candidates.length === 0) return null;
 
-    // Write the candidates to a temp wordlist (cleaned up in a finally block).
+    // Write the candidates to a temp wordlist and the hash line to a temp hash
+    // file. The wordlist contains candidate passwords (secrets), so both files
+    // are deleted in the finally block — secrets never persist on disk.
     const file = join(
       tmpdir(),
       `reflexion-hashcat-${process.pid}-${Date.now()}.txt`
     );
+    const hashFile = join(
+      tmpdir(),
+      `reflexion-hashcat-hash-${process.pid}-${Date.now()}.txt`
+    );
     writeFileSync(file, candidates.join("\n") + "\n", "utf8");
+    writeFileSync(hashFile, hashLine + "\n", "utf8");
 
     try {
-      // Build the invocation: hashcat -m <mode> --quiet -a 0 <wordlist> <hash>.
-      // `--quiet` suppresses the banner/progress; a crack is still printed as
-      // "<hash>:<password>". We pass the salt hex as the hash input; the exact
-      // per-mode hash format is mode-specific, so this is a best-effort offload
-      // whose result the caller must confirm with the plugin's verify().
-      const hashInput = salt.toString("hex");
+      // Build the invocation: hashcat -m <mode> --quiet --potfile-disable
+      // -a 0 <hashfile> <wordlist>. `--quiet` suppresses the banner/progress;
+      // a crack is still printed as "<hash>:<password>". `--potfile-disable`
+      // stops hashcat caching results across runs (the engine owns its own
+      // checkpoint management). Any result the caller gets must still be
+      // confirmed with the plugin's verify().
       const r = await runWithTimeout(
         "hashcat",
-        ["-m", String(mode), "--quiet", "-a", "0", file, hashInput],
+        ["-m", String(mode), "--quiet", "--potfile-disable", "-a", "0", hashFile, file],
         timeoutMs
       );
       if (!r) return null; // timed out / spawn error
@@ -280,6 +290,11 @@ export async function runHashcat(
     } finally {
       try {
         unlinkSync(file);
+      } catch {
+        // best-effort cleanup
+      }
+      try {
+        unlinkSync(hashFile);
       } catch {
         // best-effort cleanup
       }

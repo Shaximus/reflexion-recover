@@ -40,7 +40,7 @@ describe("hashcat bridge", () => {
 
       const start = Date.now();
       const result = await Promise.race([
-        runHashcat(11700, Buffer.from("00112233", "hex"), ["a", "b", "c"]),
+        runHashcat(11700, "SCRYPT:16384:8:8:AQIDBAU=", ["a", "b", "c"]),
         new Promise<string | null>((resolve) => {
           // If we hang past 10s, resolve the sentinel so the assertion fails.
           setTimeout(() => resolve("HANG"), 10_000);
@@ -57,14 +57,14 @@ describe("hashcat bridge", () => {
 
   it("runHashcat() returns null immediately with no candidates (fast guard)", async () => {
     const start = Date.now();
-    const result = await runHashcat(11700, Buffer.from("deadbeef", "hex"), []);
+    const result = await runHashcat(11700, "SCRYPT:16384:8:8:3q2+tw==", []);
     expect(result).toBeNull();
     expect(Date.now() - start).toBeLessThan(3000);
   });
 
   it("runHashcat() never throws and resolves to null or a string", async () => {
     // Whatever the machine state, the guarded contract holds: a resolved value.
-    const result = await runHashcat(11300, Buffer.from("cafe", "hex"), []);
+    const result = await runHashcat(11300, "$bitcoin$0$$0$$0$$0$$0$$0", []);
     expect(result === null || typeof result === "string").toBe(true);
   });
 
