@@ -21,7 +21,7 @@ import type {
   WalletType,
   VerifyResult,
 } from "../../types/wallet.js";
-import { decryptKeplr, KEPLR_PBKDF2_ITERATIONS, verifyMac } from "./kdf.js";
+import { decryptKeplr, verifyMac } from "./kdf.js";
 import { parseKeplrVault, type KeplrKeyRing, type KeplrVaultParams } from "./vault-parser.js";
 
 /** The default BIP-44 Cosmos (coin type 118) derivation path. */

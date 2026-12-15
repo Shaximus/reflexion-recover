@@ -11,6 +11,7 @@
 // Subcommands (the operator entry points, guide §3):
 //   recover identify <file>
 //   recover crack <wallet-file> <profile-file>
+//   recover seed-recover --phrase "<partial mnemonic>" --address <addr> --coin <c>
 //   recover decrypt <wallet-file> --password <pw>
 //   recover intake --output <profile.json>
 //   recover forensics <image>       (carve wallet fragments)
@@ -21,6 +22,7 @@ import { Command } from "commander";
 
 import { registerIdentify } from "./commands/identify.js";
 import { registerCrack } from "./commands/crack.js";
+import { registerSeedRecover } from "./commands/seed-recover.js";
 import { registerDecrypt } from "./commands/decrypt.js";
 import { registerIntake } from "./commands/intake.js";
 import { registerForensics } from "./commands/forensics.js";
@@ -41,6 +43,7 @@ export function buildProgram(): Command {
 
   registerIdentify(program);
   registerCrack(program);
+  registerSeedRecover(program);
   registerDecrypt(program);
   registerIntake(program);
   registerForensics(program);

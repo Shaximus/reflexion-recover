@@ -68,13 +68,14 @@ describe("recover CLI — smoke", () => {
 
   const answers = loadAnswers();
 
-  it("registers all 7 subcommands", () => {
+  it("registers all 8 subcommands", () => {
     const program = buildProgram();
     const names = program.commands.map((c) => c.name()).sort();
     expect(names).toEqual(
       expect.arrayContaining([
         "identify",
         "crack",
+        "seed-recover",
         "decrypt",
         "intake",
         "forensics",
@@ -82,7 +83,7 @@ describe("recover CLI — smoke", () => {
         "wipe",
       ])
     );
-    expect(names).toHaveLength(7);
+    expect(names).toHaveLength(8);
   });
 
   it("identify reports the synthetic vault as keplr", async () => {
