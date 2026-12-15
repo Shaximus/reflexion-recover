@@ -181,6 +181,11 @@ export function WipePage() {
           wiping target:{" "}
           <span className="font-mono text-amber-400 break-all">{target.length > 0 ? target : "(server default)"}</span>
         </div>
+        {defaultDir !== null && target === defaultDir && (
+          <div className="text-xs text-amber-400">
+            This is the server&apos;s own session dir — your job history lives inside it; the registry recreates itself after the wipe.
+          </div>
+        )}
         <div className="space-y-1">
           <input
             className={inputCls}

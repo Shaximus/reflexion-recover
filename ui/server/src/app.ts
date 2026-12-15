@@ -42,6 +42,11 @@ export function createApp(cfg: UiConfig, deps: AppDeps, startedAtMs: number = Da
       if (c.req.path.startsWith("/api/")) {
         return c.json({ error: { code: "not-found", message: "unknown endpoint" } }, 404);
       }
+      // The bundle existed at startup but may have been shredded since (a
+      // wipe of a dir containing the repo): answer with JSON, not a raw throw.
+      if (!existsSync(clientIndex)) {
+        return c.json({ error: { code: "client-missing", message: `client bundle missing at ${cfg.clientDir}` } }, 500);
+      }
       return c.html(readFileSync(clientIndex, "utf8"));
     });
   } else if (process.env.UI_WARN_NO_CLIENT !== "0") {

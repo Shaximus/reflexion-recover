@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, renameSync, readdirSync, writeFileSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { JobRecord } from "../types.js";
 
 const SECRET_KEY = /passphrase|password|mnemonic|secret|phrase|privkey|privatekey/i;
@@ -59,6 +59,9 @@ export class JobRegistry {
   }
   private write(rec: JobRecord): void {
     const f = this.file(rec.jobId);
+    // The dir can be shredded mid-run by a self-wipe (the registry lives
+    // INSIDE the session dir), so recreate it on every write.
+    mkdirSync(dirname(f), { recursive: true, mode: 0o700 });
     const tmp = `${f}.tmp`;
     writeFileSync(tmp, JSON.stringify(rec, null, 2) + "\n", { mode: 0o600 });
     renameSync(tmp, f);

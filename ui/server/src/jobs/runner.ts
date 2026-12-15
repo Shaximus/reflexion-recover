@@ -54,6 +54,7 @@ export class JobService {
       // Unanticipated pipeline failure (e.g. registry I/O): force-fail the
       // record so a job can never strand in running or crash the process.
       try {
+        this.ensureRecord(jobId, runner.capability);
         this.registry.transition(jobId, {
           status: "failed",
           result: { found: false },
@@ -69,6 +70,16 @@ export class JobService {
     return record;
   }
 
+  /**
+   * A self-wipe of the server's own session dir shreds the registry record
+   * mid-run (the registry lives INSIDE the session dir). Recreate an empty
+   * record if it is missing so the terminal transition can persist; the
+   * original params were lost with the shred, hence the empty params.
+   */
+  private ensureRecord(jobId: string, capability: string): void {
+    if (this.registry.get(jobId) === null) this.registry.create(jobId, capability, {});
+  }
+
   private async pipeline(runner: JobRunner, jobId: string, ctx: JobContext): Promise<void> {
     let record = this.registry.transition(jobId, { status: "running" });
     this.broadcaster.publish(jobId, { event: "started", data: { jobId, capability: record.capability } });
@@ -79,6 +90,7 @@ export class JobService {
       outcome = { status: "failed", summary: { found: false }, error: err instanceof Error ? err.message : String(err) };
     }
     if (outcome.secret !== undefined) this.onSecret?.(jobId, outcome.secret);
+    this.ensureRecord(jobId, runner.capability);
     record = this.registry.transition(jobId, {
       status: outcome.status,
       result: outcome.summary,

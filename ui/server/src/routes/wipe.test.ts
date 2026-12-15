@@ -112,6 +112,43 @@ describe("wipe runner (job)", () => {
     expect(disk).toContain("wiped 2 files (14 bytes)");
   }, 30000);
 
+  it("survives a self-wipe of the server's own session dir — the registry recreates itself", async () => {
+    // The registry record lives INSIDE the wiped dir (<sessionDir>/ui/jobs/),
+    // so the wipe shreds its own mid-run record: the pipeline must recreate
+    // the record and still persist the terminal state + wipe note.
+    const sessionDir = mkdtempSync(join(tmpdir(), "ui-wipe-self-"));
+    writeFileSync(join(sessionDir, "a.txt"), "dummy-a");
+    writeFileSync(join(sessionDir, "b.txt"), "dummy-b");
+    const cfg = loadConfig({ sessionDir, allowedRoots: [] });
+    const registry = new JobRegistry(cfg.sessionDir);
+    const broadcaster = new SseBroadcaster();
+    const vault = new SecretVault();
+    const svc = new JobService(registry, broadcaster, cfg.sessionDir, undefined, cfg.allowedRoots);
+    svc.register(wipeRunner);
+    const app = createApp(cfg, { jobsService: svc, broadcaster, vault });
+
+    const start = await post(app, "/api/jobs", { capability: "wipe", params: { sessionDir } });
+    expect(start.status).toBe(202);
+    const { job } = (await start.json()) as { job: { jobId: string } };
+    expect(await pollTerminal(svc, job.jobId)).toBe("found");
+
+    // The terminal record — with the wipe note — was RECREATED after the shred.
+    const rec = svc.get(job.jobId);
+    expect(rec?.status).toBe("found");
+    expect(rec?.result?.note).toMatch(/^wiped \d+ files \(\d+ bytes\)$/);
+    expect(readFileSync(join(sessionDir, "ui", "jobs", `${job.jobId}.json`), "utf8")).toContain("wiped");
+
+    // A post-wipe list (GET /api/jobs) no longer 500s (readdirSync ENOENT).
+    const listRes = await app.request("/api/jobs");
+    expect(listRes.status).toBe(200);
+    const listBody = (await listRes.json()) as { jobs: { jobId: string }[] };
+    expect(listBody.jobs.map((j) => j.jobId)).toContain(job.jobId);
+
+    // A fresh registry write recreates the shredded dir (POST /api/jobs path).
+    registry.create("probe-job", "probe", {});
+    expect(registry.get("probe-job")?.jobId).toBe("probe-job");
+  }, 30000);
+
   it("refuses sessionDir=\"/\" with a clean failed outcome (empty allowedRoots)", async () => {
     const { app, svc } = compose([]);
     const start = await post(app, "/api/jobs", { capability: "wipe", params: { sessionDir: "/" } });
