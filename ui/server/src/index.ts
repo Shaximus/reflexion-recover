@@ -17,7 +17,7 @@ import { forensicsRunner } from "./adapters/forensics.js";
 
 const cfg = loadConfig();
 if (!isLoopback(cfg.host) && !cfg.token) {
-  console.warn(`ui: bound to non-loopback host ${cfg.host} — exposed without auth, set UI_TOKEN/--token`);
+  console.warn(`ui: bound to non-loopback host ${cfg.host} — exposed without auth, set UI_TOKEN`);
 }
 const registry = new JobRegistry(cfg.sessionDir);
 registry.markInterruptedOnBoot();
