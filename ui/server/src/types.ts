@@ -62,4 +62,5 @@ export interface UiConfig {
   sessionDir: string;
   allowedRoots: string[];
   token?: string;
+  clientDir: string;
 }

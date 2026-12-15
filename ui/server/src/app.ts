@@ -1,4 +1,7 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { Hono } from "hono";
+import { serveStatic } from "@hono/node-server/serve-static";
 import { healthRoutes } from "./routes/health.js";
 import { fsRoutes } from "./routes/fs.js";
 import { jobsRoutes } from "./routes/jobs.js";
@@ -20,5 +23,23 @@ export function createApp(cfg: UiConfig, deps: AppDeps, startedAtMs: number = Da
   app.route("/", jobsRoutes(deps.jobsService, deps.broadcaster, cfg));
   app.route("/", secretsRoutes(deps.jobsService, deps.vault));
   app.route("/", fsRoutes(cfg));
+
+  // Static client (production): serve the built SPA when present; index.html
+  // fallback for non-/api GETs (SPA deep links).
+  const clientIndex = join(cfg.clientDir, "index.html");
+  if (existsSync(clientIndex)) {
+    const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'";
+    app.use("*", async (c, next) => {
+      c.header("Content-Security-Policy", CSP);
+      await next();
+    });
+    app.use("*", serveStatic({ root: cfg.clientDir }));
+    app.get("*", (c) => {
+      if (c.req.path.startsWith("/api/")) {
+        return c.json({ error: { code: "not-found", message: "unknown endpoint" } }, 404);
+      }
+      return c.html(readFileSync(clientIndex, "utf8"));
+    });
+  }
   return app;
 }

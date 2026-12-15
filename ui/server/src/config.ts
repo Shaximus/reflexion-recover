@@ -18,5 +18,6 @@ export function loadConfig(overrides: Partial<UiConfig> = {}): UiConfig {
     sessionDir: resolve(overrides.sessionDir ?? env.UI_SESSION_DIR ?? resolve(process.cwd(), ".ui-session")),
     allowedRoots,
     token: overrides.token ?? env.UI_TOKEN,
+    clientDir: resolve(overrides.clientDir ?? env.UI_CLIENT_DIR ?? resolve(process.cwd(), "ui/client/dist")),
   };
 }
