@@ -6,7 +6,10 @@
 //   1. Parses the wallet file into `WalletParams` via the plugin.
 //   2. Loads the `PasswordProfile` and initializes `generateCandidates()`.
 //   3. Pulls candidates from the lazy generator in batches and verifies each
-//      with `plugin.verify()`.
+//      with `plugin.verify()`. When hashcat is available and the plugin
+//      supplies a `hashcatLine()`, a GPU fast-path runs over the full
+//      materialized candidate list FIRST. The GPU path is purely additive:
+//      on a GPU miss the CPU path verifies those same candidates.
 //   4. Stops at the FIRST verified match and returns `CrackResult{found:true}`.
 //
 // A candidate is ONLY ever reported found when `plugin.verify()` returns
@@ -40,6 +43,7 @@ import {
   defaultCheckpointPath,
   type Checkpoint,
 } from "./checkpoint.js";
+import { isHashcatAvailable, runHashcat } from "./hashcat-bridge.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -184,6 +188,7 @@ export interface NormalizedCrackOptions {
   maxCandidates: number;
   checkpointInterval: number;
   resumeFrom: string | null;
+  gpu: boolean;
 }
 
 /** Normalize a raw CrackOptions, applying sane production defaults. */
@@ -208,6 +213,7 @@ export function normalizeOptions(
         ? options.checkpointInterval
         : DEFAULT_CHECKPOINT_INTERVAL,
     resumeFrom: options.resumeFrom ?? null,
+    gpu: options.gpu !== false,
   };
 }
 
@@ -259,8 +265,65 @@ export async function crack(
   const gen = generateCandidates(profile);
   await skip(gen, alreadyTested);
 
-  // 5. Progress renderer + worker pool (guarded).
+  // 4b. GPU fast-path (hashcat). PURELY ADDITIVE: a hashcat miss (or any
+  // hashcat error / parse failure) never proves the password is absent from
+  // the list — e.g. Keplr's mode 10900 line can never match (the stored MAC
+  // is SHA256(derived-half||cipher-half), not raw PBKDF2 output) and
+  // MetaMask v3 lines are rejected by 15600. So on a miss the engine falls
+  // through and the CPU path below verifies the SAME materialized list.
+  // On a GPU HIT the plugin's verify() always re-confirms before reporting —
+  // hashcat alone is never trusted.
   const startMs = Date.now();
+  let gpuCandidates: string[] | null = null;
+  if (cfg.gpu && plugin.hashcatLine && isHashcatAvailable()) {
+    const hc = plugin.hashcatLine(params);
+    if (hc) {
+      // Materialize the remaining candidates (targeted recovery = bounded list).
+      const allCandidates: string[] = [];
+      const gpuMax = cfg.maxCandidates - alreadyTested;
+      for (let i = 0; i < gpuMax; i++) {
+        const next = await gen.next();
+        if (next.done) break;
+        allCandidates.push(next.value);
+      }
+
+      if (allCandidates.length > 0) {
+        const gpuResult = await runHashcat(
+          hc.mode,
+          hc.line,
+          allCandidates,
+          600_000 // 10 minute timeout for the full GPU run
+        );
+
+        if (gpuResult !== null && plugin.verify(gpuResult, params).found) {
+          // hashcat found it AND the plugin confirmed — report immediately.
+          const testedNow = alreadyTested + allCandidates.length;
+          const elapsedMs = Date.now() - startMs;
+          writeCheckpoint(checkpointPath, {
+            candidatesTested: testedNow,
+            profileFile: cfg.profileFile,
+            walletFile: cfg.walletFile,
+            updatedAt: new Date().toISOString(),
+            done: true,
+          });
+          return {
+            found: true,
+            password: gpuResult,
+            candidatesTested: testedNow,
+            elapsedMs,
+            throughput:
+              elapsedMs > 0 ? testedNow / (elapsedMs / 1000) : testedNow,
+          };
+        }
+
+        // GPU miss: the generator is exhausted (we pulled everything), so the
+        // CPU loop below must consume this same list rather than the generator.
+        gpuCandidates = allCandidates;
+      }
+    }
+  }
+
+  // 5. Progress renderer + worker pool (guarded).
   const renderer = new ProgressRenderer({ estimatedTotal });
   let pool: WorkerPool | null = null;
   if (cfg.workers > 1) {
@@ -284,8 +347,13 @@ export async function crack(
       const effSize = Math.min(cfg.batchSize, remaining);
       if (effSize <= 0) break;
 
-      const batch = await pullBatch(gen, effSize);
-      if (batch.length === 0) break; // generator exhausted
+      // After the GPU fast-path the generator is exhausted; the CPU loop then
+      // consumes the already-materialized GPU candidate list (fall-through).
+      const batch =
+        gpuCandidates !== null
+          ? gpuCandidates.splice(0, effSize)
+          : await pullBatch(gen, effSize);
+      if (batch.length === 0) break; // generator / GPU list exhausted
 
       const result: BatchResult =
         pool !== null ? await pool.dispatch(batch) : verifyBatch(plugin, params, batch);

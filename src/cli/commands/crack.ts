@@ -29,6 +29,8 @@ export interface CrackInput {
   profileFile: string;
   workers?: number;
   maxCandidates?: number;
+  /** GPU (hashcat) fast-path; undefined/true = enabled, false = CPU-only. */
+  gpu?: boolean;
   ctx: CliContext;
 }
 
@@ -111,6 +113,7 @@ export async function runCrack(input: CrackInput): Promise<CrackOutcome> {
     batchSize: 0,
     checkpointInterval: 0,
     resumeFrom,
+    gpu: input.gpu !== false,
   };
 
   emit(green(`cracking ${walletFile} with profile ${profileFile}`));
@@ -196,6 +199,7 @@ export function registerCrack(program: Command): void {
     .argument("<profile-file>", "path to a PasswordProfile JSON")
     .option("-w, --workers <n>", "number of worker threads", (v: string) => parseInt(v, 10))
     .option("-m, --max-candidates <n>", "cap on candidates tested", (v: string) => parseInt(v, 10))
+    .option("--no-gpu", "disable GPU acceleration (force CPU-only)")
     .action(
       (
         walletFile: string,
@@ -210,6 +214,7 @@ export function registerCrack(program: Command): void {
           workers: typeof opts.workers === "number" ? opts.workers : undefined,
           maxCandidates:
             typeof opts["max-candidates"] === "number" ? (opts["max-candidates"] as number) : undefined,
+          gpu: opts.gpu !== false,
           ctx,
         }).catch((err: Error) => {
           ctx.logger.error(`crack: ${err.message}`);
