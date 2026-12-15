@@ -301,6 +301,12 @@ export async function crackBrainWallet(
         tested,
         elapsedMs: Date.now() - startMs,
       });
+
+      // Yield to the event loop between batches so an embedder (the UI
+      // server's SSE broadcaster) can flush progress writes while the run is
+      // in flight; in-process verification would otherwise saturate the loop
+      // and live counters would only arrive after the run ends.
+      await new Promise<void>((resolve) => setImmediate(resolve));
     }
   } finally {
     pool?.terminateAll();

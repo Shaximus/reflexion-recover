@@ -410,6 +410,14 @@ export async function crack(
           done: false,
         });
       }
+
+      // Yield to the event loop between batches so an embedder (the UI server's
+      // SSE broadcaster) can flush progress writes while the run is in flight.
+      // Without this the in-process verifyBatch loop (workers=1, or the dist
+      // bundle where the worker.js sibling is absent) saturates the loop and
+      // live counters only arrive after the run ends. One setImmediate per
+      // batch (~1000 candidates) is negligible against the batch verify cost.
+      await new Promise<void>((resolve) => setImmediate(resolve));
     }
 
     // 7. Final state: write a terminal checkpoint, render the summary.
