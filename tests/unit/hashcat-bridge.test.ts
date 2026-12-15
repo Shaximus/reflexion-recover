@@ -18,7 +18,9 @@ import {
   hashcatEnv,
   formatPbkdf2Sha256,
   formatEthereumPbkdf2,
+  formatBitcoinCore,
   formatElectrum,
+  formatScrypt,
   HASHCAT_MODES,
 } from "../../src/crack/hashcat-bridge.js";
 
@@ -96,6 +98,36 @@ describe("hash-line formatters", () => {
     const mac = Buffer.alloc(32, 0xEE);
     const line = formatElectrum(salt, mac);
     expect(line).toMatch(/^\$electrum\$1\*/);
+  });
+
+  it("formatBitcoinCore produces the $bitcoin$ format with hex-char length fields", () => {
+    // Length fields are the DECIMAL LENGTHS OF THE HEX STRINGS, per hashcat's
+    // module_11300.c (cry_master_buf_len must equal cry_master_len, etc.):
+    // a 48-byte buffer hex-encodes to 96 chars -> "96" in the line.
+    const encryptionKey = Buffer.alloc(48, 0xaa); // 96 hex chars
+    const encryptionSalt = Buffer.alloc(8, 0xbb); // 16 hex chars
+    const ckey = Buffer.alloc(48, 0xcc); // 96 hex chars
+    const publicKey = Buffer.alloc(33, 0xdd); // 66 hex chars
+    const line = formatBitcoinCore(
+      encryptionKey,
+      encryptionSalt,
+      200460,
+      ckey,
+      publicKey
+    );
+    expect(line).toBe(
+      `$bitcoin$96$${encryptionKey.toString("hex")}$16$${encryptionSalt.toString("hex")}` +
+        `$200460$96$${ckey.toString("hex")}$66$${publicKey.toString("hex")}`
+    );
+  });
+
+  it("formatScrypt produces the SCRYPT:N:r:p:b64salt:b64hash format", () => {
+    const salt = Buffer.from("test-salt");
+    const hash = Buffer.alloc(32, 0xee);
+    const line = formatScrypt(16384, 8, 8, salt, hash);
+    expect(line).toBe(
+      `SCRYPT:16384:8:8:${salt.toString("base64")}:${hash.toString("base64")}`
+    );
   });
 });
 

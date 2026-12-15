@@ -136,4 +136,13 @@ export class Bip38Plugin implements WalletPlugin {
 
     return result;
   }
+
+  /**
+   * BIP-38's hashcat mode is raw scrypt and needs the full AES + addresshash
+   * re-verification, so it is only ever a pre-filter — not implemented yet.
+   */
+  hashcatLine(_params: WalletParams): { mode: number; line: string } | null {
+    // TODO: implement scrypt pre-filter with mode 8900
+    return null;
+  }
 }
