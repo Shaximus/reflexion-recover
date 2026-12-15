@@ -60,7 +60,7 @@ export async function runForensics(input: ForensicsInput): Promise<ForensicsResu
     };
   }
 
-  const { candidates, scannedBytes } = result;
+  const { candidates, scannedBytes, mnemonics, keys } = result;
   emit(
     gray(
       `  scanned ${scannedBytes.toLocaleString()} bytes; ` +
@@ -73,6 +73,36 @@ export async function runForensics(input: ForensicsInput): Promise<ForensicsResu
       green(
         `  + ${c.type}  (confidence ${c.confidence.toFixed(2)})  ` +
           `offset ${c.fragmentStart}  ${c.filename}`
+      )
+    );
+  }
+
+  // Plaintext secret hits — filenames / offsets / word counts only; the secret
+  // CONTENT goes into the output-directory files, never into report lines.
+  if (mnemonics.length > 0 || keys.length > 0) {
+    emit(
+      gray(
+        `  plaintext secrets: ${mnemonics.length} mnemonic(s), ` +
+          `${keys.length} valid key(s)`
+      )
+    );
+    for (const m of mnemonics) {
+      emit(
+        green(
+          `  + mnemonic  ${m.wordCount} words` +
+            (m.checksumValid ? " (checksum valid)" : " (checksum INVALID)") +
+            `  offset ${m.offset}  ${m.filename}`
+        )
+      );
+    }
+    for (const k of keys) {
+      emit(
+        green(`  + ${k.format} key  offset ${k.offset}  ${k.filename}`)
+      );
+    }
+    emit(
+      yellow(
+        "⚠ Output directory contains recovered secrets — secure or wipe after use"
       )
     );
   }

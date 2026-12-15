@@ -21,11 +21,19 @@
 // The scanner is deliberately tolerant: a hit only becomes a candidate if the
 // extracted fragment classifies as a known wallet type (confidence > 0.5), so
 // stray matches in unrelated data are dropped.
+//
+// After the wallet-fragment scans, a PLAINTEXT pass (task E) runs the BIP-39
+// mnemonic scanner and the raw private-key scanner over the same buffer and
+// writes hits into the output directory: `mnemonic-<offset>-<wordcount>w.txt`
+// and `privkey-<offset>-<format>.txt` (valid keys only). Those files contain
+// SECRETS — see the warning the `recover forensics` command prints.
 
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { detectWallet } from "../identify/index.js";
 import type { WalletType } from "../types/wallet.js";
+import { scanForMnemonics, type MnemonicHit } from "./mnemonic-scanner.js";
+import { scanForPrivateKeys, type KeyHit } from "./key-scanner.js";
 
 /** A carved wallet fragment with its classification. */
 export interface CarvedCandidate {
@@ -47,6 +55,22 @@ export interface CarvedCandidate {
   filename: string;
 }
 
+/** A plaintext BIP-39 mnemonic hit, plus where it was written. */
+export interface MnemonicCarveHit extends MnemonicHit {
+  /** The file the mnemonic was written to. */
+  path: string;
+  /** File name of the written mnemonic. */
+  filename: string;
+}
+
+/** A plaintext private-key hit (valid keys only), plus where it was written. */
+export interface KeyCarveHit extends KeyHit {
+  /** The file the key was written to. */
+  path: string;
+  /** File name of the written key. */
+  filename: string;
+}
+
 /** The outcome of a carve run — safe to inspect / assert. */
 export interface CarveResult {
   imagePath: string;
@@ -55,6 +79,10 @@ export interface CarveResult {
   scannedBytes: number;
   /** Accepted, classified candidates (sorted by offset). */
   candidates: CarvedCandidate[];
+  /** Plaintext BIP-39 mnemonics written to outputDir (sorted by offset). */
+  mnemonics: MnemonicCarveHit[];
+  /** Valid plaintext private keys written to outputDir (sorted by offset). */
+  keys: KeyCarveHit[];
 }
 
 /** Options for a carve run. */
@@ -263,11 +291,46 @@ export async function carveWalletsFromImage(
 
   candidates.sort((a, b) => a.offset - b.offset);
 
+  // -- Plaintext mnemonic scanning ------------------------------------------
+  // The written .txt files contain SECRETS (mnemonic phrases) — the deliberate
+  // exception to "no secrets in logs": they are the deliverable, and the CLI
+  // prints the "secure or wipe after use" warning when any were written.
+  // Checksum status lives in the returned metadata (MnemonicCarveHit), not the
+  // filename, which stays `mnemonic-<offset>-<wordcount>w.txt` per the brief.
+  const mnemonics: MnemonicCarveHit[] = [];
+  for (const hit of scanForMnemonics(buf)) {
+    const filename = `mnemonic-${String(hit.offset).padStart(12, "0")}-${hit.wordCount}w.txt`;
+    const path = join(outputDir, filename);
+    try {
+      await writeFile(path, hit.phrase, "utf8");
+    } catch {
+      continue;
+    }
+    mnemonics.push({ ...hit, path, filename });
+  }
+  mnemonics.sort((a, b) => a.offset - b.offset);
+
+  // -- Raw key scanning (valid keys only, per the brief's E3 snippet) -------
+  const keys: KeyCarveHit[] = [];
+  for (const hit of scanForPrivateKeys(buf).filter((k) => k.valid)) {
+    const filename = `privkey-${String(hit.offset).padStart(12, "0")}-${hit.format}.txt`;
+    const path = join(outputDir, filename);
+    try {
+      await writeFile(path, hit.key, "utf8");
+    } catch {
+      continue;
+    }
+    keys.push({ ...hit, path, filename });
+  }
+  keys.sort((a, b) => a.offset - b.offset);
+
   return {
     imagePath,
     outputDir,
     scannedBytes: buf.length,
     candidates,
+    mnemonics,
+    keys,
   };
 }
 

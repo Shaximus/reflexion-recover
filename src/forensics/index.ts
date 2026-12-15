@@ -3,6 +3,8 @@
 // OFFLINE ONLY. Re-exports the forensic helpers the CLI and tests consume:
 //   - imager.ts          : imageFile()  — hash + copy a source into an image
 //   - carver.ts          : carveWalletsFromImage()  — scan an image for wallets
+//   - mnemonic-scanner.ts : scanForMnemonics()      — plaintext BIP-39 phrases
+//   - key-scanner.ts     : scanForPrivateKeys()     — plaintext WIF / hex keys
 //   - leveldb-extractor.ts : extractLevelDb()       — best-effort key→value read
 //   - partition.ts       : detectPartitions() / mountReadOnly() — read-only mount
 //   - snappy.ts          : best-effort Snappy raw-block decompressor
@@ -20,7 +22,12 @@ export {
   type CarvedCandidate,
   type CarveResult,
   type CarveOptions,
+  type MnemonicCarveHit,
+  type KeyCarveHit,
 } from "./carver.js";
+
+export { scanForMnemonics, type MnemonicHit } from "./mnemonic-scanner.js";
+export { scanForPrivateKeys, type KeyHit, type KeyFormat } from "./key-scanner.js";
 
 export {
   extractLevelDb,
