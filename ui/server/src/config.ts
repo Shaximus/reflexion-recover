@@ -8,6 +8,9 @@ const DEFAULT_HOST = "127.0.0.1";
 
 export function loadConfig(overrides: Partial<UiConfig> = {}): UiConfig {
   const env = process.env;
+  // SYNC_TIMEOUT_MS accepts a positive finite number only — unset, garbage,
+  // zero or negative all fall through to the default (no NaN in the config).
+  const timeoutEnv = Number(env.SYNC_TIMEOUT_MS);
   const allowedRoots =
     overrides.allowedRoots ??
     (env.UI_ALLOWED_ROOTS !== undefined
@@ -22,6 +25,6 @@ export function loadConfig(overrides: Partial<UiConfig> = {}): UiConfig {
     clientDir: resolve(overrides.clientDir ?? env.UI_CLIENT_DIR ?? resolve(process.cwd(), "ui/client/dist")),
     syncTimeoutMs:
       overrides.syncTimeoutMs ??
-      (env.SYNC_TIMEOUT_MS !== undefined ? Number(env.SYNC_TIMEOUT_MS) : DEFAULT_SYNC_TIMEOUT_MS),
+      (Number.isFinite(timeoutEnv) && timeoutEnv > 0 ? timeoutEnv : DEFAULT_SYNC_TIMEOUT_MS),
   };
 }

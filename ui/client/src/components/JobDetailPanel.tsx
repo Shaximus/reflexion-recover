@@ -168,8 +168,10 @@ export function JobDetailPanel({ jobId, onDone, extra }: {
   }, [jobId, live.status]);
 
   useEffect(() => {
-    // Nit fix (was secrets-only): a failed fetch on the PREVIOUS jobId must
-    // not leave its error rendering over the new job.
+    // jobId change: drop the previous job's record, secrets and error at the
+    // effect start so no previous-job data ever renders over the new jobId
+    // (no flash, no stale error).
+    setJob(null);
     setSecrets(null);
     setError(null);
     return () => { generation.current += 1; };
@@ -206,6 +208,16 @@ export function JobDetailPanel({ jobId, onDone, extra }: {
   };
 
   if (job === null && live.status === undefined) {
+    // getJob failed before any SSE event landed: terminal error card instead
+    // of an indefinite "loading job…" spinner.
+    if (error !== null) {
+      return (
+        <section className="space-y-2 border border-red-700 rounded p-3">
+          <div className="font-mono text-sm text-slate-400">{jobId}</div>
+          <div role="alert" className="text-sm text-red-400">{error}</div>
+        </section>
+      );
+    }
     return <div className="text-sm text-slate-400">loading job…</div>;
   }
 

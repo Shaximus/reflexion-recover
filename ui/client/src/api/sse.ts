@@ -27,10 +27,15 @@ export function useJobEvents(jobId: string | null, onDone?: (job: JobDTO) => voi
     es.addEventListener("result", (e) => setLive((s) => ({ ...s, result: JSON.parse((e as MessageEvent).data) })));
     es.addEventListener("done", async (e) => {
       const data = JSON.parse((e as MessageEvent).data) as { jobId: string; status: string };
+      // live.status (from the event) drives the panel's terminal UI even if
+      // the refetch below fails — the catch keeps that failure from becoming
+      // an unhandled rejection; onDone is best-effort.
       setLive((s) => ({ ...s, status: data.status }));
       es.close();
-      const job = await fetch(`/api/jobs/${data.jobId}`, { headers: authHeaders() }).then((r) => r.json()) as { job: JobDTO };
-      onDone?.(job.job);
+      const job = await fetch(`/api/jobs/${data.jobId}`, { headers: authHeaders() })
+        .then((r) => r.json())
+        .catch(() => null) as { job: JobDTO } | null;
+      if (job !== null) onDone?.(job.job);
     });
     es.onerror = () => setLive((s) => ({ ...s, connected: false }));
     return () => { es.close(); setLive({ connected: false }); };

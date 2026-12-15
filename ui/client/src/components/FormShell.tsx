@@ -9,12 +9,14 @@ export function FormShell({
   title,
   error,
   submitLabel,
+  submitDisabled,
   onSubmit,
   children,
 }: {
   title?: string;
   error?: string | null;
   submitLabel?: string;
+  submitDisabled?: boolean;
   onSubmit?: () => void;
   children: ReactNode;
 }) {
@@ -30,7 +32,8 @@ export function FormShell({
         <div className="flex gap-2">
           <button
             type="submit"
-            className="px-3 py-1 text-sm rounded bg-emerald-700 hover:bg-emerald-600"
+            disabled={submitDisabled}
+            className="px-3 py-1 text-sm rounded bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50"
           >
             {submitLabel}
           </button>

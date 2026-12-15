@@ -87,6 +87,31 @@ describe("GET /api/fs/file", () => {
     expect(body.content.length).toBe(1024 * 1024);
   });
 
+  it("backs the decode boundary off a multi-byte character cut by the cap", async () => {
+    const { app } = compose();
+    // The 1 MB cap lands on the LEAD byte of "é" (0xc3 0xa9): the partial
+    // character is dropped so the content ends clean — no U+FFFD.
+    writeFileSync(join(root, "sub", "straddle.txt"), "a".repeat(1024 * 1024 - 1) + "é" + "tail");
+    const res = await app.request(`/api/fs/file?path=${encodeURIComponent(join(root, "sub", "straddle.txt"))}`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { content: string; truncated: boolean };
+    expect(body.truncated).toBe(true);
+    expect(body.content).toBe("a".repeat(1024 * 1024 - 1));
+    expect(body.content).not.toContain("\uFFFD");
+  });
+
+  it("keeps a multi-byte character that completes exactly at the cap", async () => {
+    const { app } = compose();
+    // "é" occupies bytes MAX-2..MAX-1, completing exactly at the cap: the
+    // full character survives (no over-eager backing off).
+    writeFileSync(join(root, "sub", "exact-boundary.txt"), "a".repeat(1024 * 1024 - 2) + "é" + "tail");
+    const res = await app.request(`/api/fs/file?path=${encodeURIComponent(join(root, "sub", "exact-boundary.txt"))}`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { content: string; truncated: boolean };
+    expect(body.truncated).toBe(true);
+    expect(body.content).toBe("a".repeat(1024 * 1024 - 2) + "é");
+  });
+
   it("404s for a missing file under a root", async () => {
     const { app } = compose();
     const res = await app.request(`/api/fs/file?path=${encodeURIComponent(join(root, "missing.txt"))}`);

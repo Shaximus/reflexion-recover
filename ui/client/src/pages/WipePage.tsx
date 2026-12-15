@@ -3,14 +3,7 @@ import { getHealth, postWipePreview, startJob } from "../api/client";
 import type { JobDTO, WipeManifestDTO, WipeResultDTO } from "../api/client";
 import { JobDetailPanel } from "../components/JobDetailPanel";
 import { STATUS_COLOR } from "../components/status-color";
-
-function humanBytes(n: number): string {
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let v = n;
-  let i = 0;
-  while (v >= 1024 && i < units.length - 1) { v /= 1024; i += 1; }
-  return `${i === 0 ? v : v.toFixed(1)} ${units[i] ?? ""}`.trim();
-}
+import { humanBytes } from "../lib/format";
 
 const TERMINAL_STATUSES = ["found", "failed", "cancelled"];
 

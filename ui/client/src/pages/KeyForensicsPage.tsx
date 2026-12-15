@@ -31,11 +31,17 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
 
   const isRepair = mode === "wif-repair" || mode === "xprv-repair";
   const maxUnknownNum = Number.parseInt(maxUnknown, 10);
+  const bip85Seed =
+    mnemonic.trim().length > 0 || mnemonicFile.trim().length > 0 || seedHex.trim().length > 0;
+  // seedHex vs the mnemonic family (inline or file) is a hard collision — the
+  // CLI fails the job "not both". mnemonic + mnemonicFile together is FINE
+  // (the server resolver direct-wins), so it is not part of the conflict.
+  const bip85Conflict =
+    seedHex.trim().length > 0 && (mnemonic.trim().length > 0 || mnemonicFile.trim().length > 0);
   const canSubmit =
     (isRepair && privkey.trim().length > 0 && Number.isFinite(maxUnknownNum) && maxUnknownNum >= 1) ||
     (mode === "nonce-reuse" && signatures.trim().length > 0) ||
-    (mode === "bip85" &&
-      (mnemonic.trim().length > 0 || mnemonicFile.trim().length > 0 || seedHex.trim().length > 0));
+    (mode === "bip85" && bip85Seed && !bip85Conflict);
 
   const submit = async () => {
     setBusy(true);
@@ -79,6 +85,7 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
       title="New key-forensics job"
       error={error}
       submitLabel={busy ? "starting…" : "start job"}
+      submitDisabled={mode === "bip85" && bip85Conflict}
       onSubmit={() => void submit()}
     >
       <div className="space-y-1">
@@ -170,6 +177,11 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
             <MaskedTextarea id="kf-seed-hex" value={seedHex} onChange={setSeedHex} placeholder="raw parent seed hex" />
             <div className="text-xs text-slate-400">raw parent seed hex (alternative to mnemonic)</div>
           </div>
+          {bip85Conflict && (
+            <div className="text-xs text-amber-500 border border-amber-700 rounded px-2 py-1">
+              seed hex and the mnemonic / mnemonic-file fields are alternatives — the CLI fails the job when both are given; clear one.
+            </div>
+          )}
           <div className="space-y-1">
             <label htmlFor="kf-apps" className="text-sm text-slate-400">apps (comma-separated BIP-85 app numbers):</label>
             <input
@@ -196,7 +208,8 @@ function Launcher({ onStarted }: { onStarted: (job: JobDTO) => void }) {
         <div className="text-xs text-slate-400">
           {isRepair && "damaged key material is required"}
           {mode === "nonce-reuse" && "signatures file path is required"}
-          {mode === "bip85" && "a mnemonic, mnemonic file path or seed hex is required"}
+          {/* Conflict case: the amber warning above carries the message. */}
+          {mode === "bip85" && !bip85Seed && "a mnemonic, mnemonic file path or seed hex is required"}
         </div>
       )}
     </FormShell>

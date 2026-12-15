@@ -2,14 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { listFs, readFsFile } from "../api/client";
 import type { FsEntryDTO, FsFileDTO } from "../api/client";
-
-function humanBytes(n: number): string {
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let v = n;
-  let i = 0;
-  while (v >= 1024 && i < units.length - 1) { v /= 1024; i += 1; }
-  return `${i === 0 ? v : v.toFixed(1)} ${units[i] ?? ""}`.trim();
-}
+import { humanBytes } from "../lib/format";
 
 /**
  * Browse a job outputDir (artifacts/forensics secret-file convention) via

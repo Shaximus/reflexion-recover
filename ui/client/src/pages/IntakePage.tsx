@@ -39,10 +39,12 @@ function QuestionField({
   const inputCls = "w-full bg-neutral-900 border border-neutral-700 rounded px-2 py-1 text-sm font-mono";
   // Question names are identifier-safe tokens (src/intake/questions.ts), so
   // they double as HTML ids; the question message is the field's label.
+  // Confirm exception: the wrapping <label> below is the checkbox's one
+  // accessible-name source — a htmlFor here would concatenate onto it.
   const fieldId = `intake-${q.name}`;
   return (
     <div className="space-y-1">
-      <label htmlFor={fieldId} className="text-sm text-slate-200">{q.message}</label>
+      <label htmlFor={q.type === "confirm" ? undefined : fieldId} className="text-sm text-slate-200">{q.message}</label>
       {q.help !== undefined && <div className="text-xs text-slate-400">{q.help}</div>}
       {q.type === "input" && (
         <input

@@ -56,8 +56,20 @@ export function fsRoutes(cfg: UiConfig): Hono {
         if (n <= 0) break;
         off += n;
       }
+      // UTF-8 truncation boundary: if the read cap landed mid-character, back
+      // the decode end off to the incomplete character's lead byte so no
+      // U+FFFD appears at the boundary. A character that completes exactly at
+      // the cap (or a non-truncated read) is kept whole.
+      let decodeEnd = off;
+      if (decodeEnd > 0 && decodeEnd < stat.size) {
+        let start = decodeEnd - 1;
+        for (let i = 0; i < 3 && start > 0 && ((buf[start] ?? 0) & 0xc0) === 0x80; i += 1) start -= 1;
+        const lead = buf[start] ?? 0;
+        const seqLen = lead >= 0xf0 ? 4 : lead >= 0xe0 ? 3 : lead >= 0xc0 ? 2 : 1;
+        if (decodeEnd - start < seqLen) decodeEnd = start;
+      }
       c.header("Cache-Control", "no-store");
-      return c.json({ path: resolved.path, content: buf.subarray(0, off).toString("utf8"), sizeBytes: stat.size, truncated: stat.size > MAX_TEXT_BYTES });
+      return c.json({ path: resolved.path, content: buf.subarray(0, decodeEnd).toString("utf8"), sizeBytes: stat.size, truncated: stat.size > MAX_TEXT_BYTES });
     } finally {
       closeSync(fd);
     }
