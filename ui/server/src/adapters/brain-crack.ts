@@ -49,6 +49,8 @@ export const brainCrackRunner: JobRunner = {
         profile: profileFile,
         // undefined => GPU enabled (CLI parity); false => CPU-only.
         gpu: p.gpu,
+        // Live counter seam (M4): {tested, elapsedMs} per verified batch.
+        onProgress: (prog) => ctx.emitProgress(prog),
         ctx: quiet,
       });
       const meta = {

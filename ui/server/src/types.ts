@@ -6,6 +6,10 @@ export interface JobProgress {
   valid?: number;
   verified?: number;
   elapsedMs?: number;
+  /** Verified candidates so far (crack adapter). Counts only — never secrets. */
+  candidatesTested?: number;
+  /** Candidates tested so far (passphrase-crack/brain-crack adapters). */
+  tested?: number;
 }
 
 export interface JobResultSummary {

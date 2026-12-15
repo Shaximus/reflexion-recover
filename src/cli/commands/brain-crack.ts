@@ -38,6 +38,12 @@ export interface BrainCrackInput {
   profile: string;
   /** GPU (hashcat custom pipeline) fast-path; undefined/true = enabled, false = CPU-only. */
   gpu?: boolean;
+  /**
+   * Progress seam (additive — the CLI passes none): called with the engine's
+   * per-batch {tested, elapsedMs} snapshot IN ADDITION to the throttled logger
+   * line below (both, never either/or). Counts only — never secrets.
+   */
+  onProgress?: (p: { tested: number; elapsedMs: number }) => void;
   ctx: CliContext;
 }
 
@@ -121,6 +127,9 @@ export async function runBrainCrack(input: BrainCrackInput): Promise<BrainCrackO
       // CPU-only today, so --no-gpu is an honest no-op for now.
       gpu: input.gpu !== false,
       onProgress: (p) => {
+        // BOTH-call semantics: the additive input seam fires on EVERY batch;
+        // the throttled logger line below is unchanged (CLI passes no seam).
+        input.onProgress?.(p);
         const now = Date.now();
         if (now - lastProgressLog >= 1000) {
           lastProgressLog = now;

@@ -130,6 +130,8 @@ export const keyForensicsRunner: JobRunner = {
         words: p.words,
         hexBytes: p.hexBytes,
         indices: p.indices,
+        // Live counter seam (M4): repair modes only — examined count.
+        onProgress: (n) => ctx.emitProgress({ examined: n }),
         ctx: quiet,
       });
       const secret = result.ok ? result.secrets?.[0] : undefined;

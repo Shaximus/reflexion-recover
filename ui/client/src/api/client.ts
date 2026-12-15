@@ -1,4 +1,7 @@
-export interface JobProgressDTO { examined?: number; valid?: number; verified?: number; elapsedMs?: number }
+// Mirrors the server's JobProgress (ui/server/src/types.ts) field-for-field:
+// the seed-recover counters plus the M4 live seams (crack: candidatesTested;
+// passphrase-crack/brain-crack: tested; key-forensics repair: examined).
+export interface JobProgressDTO { examined?: number; valid?: number; verified?: number; elapsedMs?: number; candidatesTested?: number; tested?: number }
 // Mirrors the server's JobResultSummary (ui/server/src/types.ts) field-for-
 // field: the M1 fields plus the crack adapter's meta (throughput, recovery
 // flags, detection) and the M3 recovery-suite fields (passphrase recovery

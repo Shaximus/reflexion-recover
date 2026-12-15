@@ -7,6 +7,8 @@ import { createQuietContext } from "../cli-context.js";
 import { resolveWithinRoots } from "../fs/paths.js";
 import type { JobContext, JobOutcome, JobRunner } from "../types.js";
 
+// No counter seam — scanners expose no progress hooks (M4 plan deferral).
+
 const paramsSchema = z.object({
   /** Files or directories to scan; each resolved within the allowed roots. */
   paths: z.array(z.string().min(1)).min(1),

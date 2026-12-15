@@ -35,6 +35,11 @@ export interface CrackInput {
   gpu?: boolean;
   /** Cooperative cancellation (UI job runner); the CLI passes none. */
   shouldCancel?: () => boolean;
+  /**
+   * Progress seam (additive — the CLI passes none): called with the running
+   * verified-candidate count after each batch, threaded into the engine.
+   */
+  onProgress?: (p: { candidatesTested: number }) => void;
   ctx: CliContext;
 }
 
@@ -123,6 +128,7 @@ export async function runCrack(input: CrackInput): Promise<CrackOutcome> {
     resumeFrom,
     gpu: input.gpu !== false,
     shouldCancel: input.shouldCancel,
+    onProgress: input.onProgress,
   };
 
   emit(green(`cracking ${walletFile} with profile ${profileFile}`));

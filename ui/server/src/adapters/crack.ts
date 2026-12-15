@@ -79,6 +79,8 @@ export const crackRunner: JobRunner = {
         gpu: p.gpu,
         workers: p.workers,
         shouldCancel: ctx.shouldCancel,
+        // Live counter seam (M4): {candidatesTested} per verified batch.
+        onProgress: (prog) => ctx.emitProgress(prog),
         ctx: quiet,
       });
       const meta = {

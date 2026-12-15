@@ -31,6 +31,11 @@ export interface CrackOptions {
    * reporting `CrackResult.cancelled: true`.
    */
   shouldCancel?: () => boolean;
+  /**
+   * Progress seam (additive — the CLI passes none). Called with a non-sensitive
+   * count after each verified batch, beside the terminal progress renderer.
+   */
+  onProgress?: (p: { candidatesTested: number }) => void;
 }
 
 export interface CrackResult {

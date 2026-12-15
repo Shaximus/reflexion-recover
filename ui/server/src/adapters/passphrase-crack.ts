@@ -56,6 +56,8 @@ export const passphraseCrackRunner: JobRunner = {
         addresses: p.addresses,
         // undefined => GPU enabled (CLI parity); false => CPU-only.
         gpu: p.gpu,
+        // Live counter seam (M4): {tested, elapsedMs} per verified batch.
+        onProgress: (prog) => ctx.emitProgress(prog),
         ctx: quiet,
       });
       const meta = {

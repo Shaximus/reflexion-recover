@@ -7,6 +7,8 @@ import { createQuietContext } from "../cli-context.js";
 import { resolveWithinRoots } from "../fs/paths.js";
 import type { JobContext, JobOutcome, JobRunner } from "../types.js";
 
+// No counter seam — scanners expose no progress hooks (M4 plan deferral).
+
 const paramsSchema = z.object({
   /**
    * Raw disk image / file to carve — GB-scale: a SERVER-SIDE path ONLY, never

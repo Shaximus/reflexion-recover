@@ -86,6 +86,12 @@ export interface KeyForensicsInput {
   hexBytes?: number;
   /** --indices: index spec "0-4" or "0,2,3" (default "0-4"). */
   indices?: string;
+  /**
+   * Progress seam (additive — the CLI passes none): repair modes only; called
+   * with the running examined count IN ADDITION to the ctx.logger.info line
+   * (both, never either/or). Counts only — never key material.
+   */
+  onProgress?: (n: number) => void;
   ctx: CliContext;
 }
 
@@ -141,7 +147,12 @@ function runWifRepair(input: KeyForensicsInput): KeyForensicsResult {
     result = repairWif(input.key, {
       maxUnknown: input.maxUnknown,
       all: input.all,
-      onProgress: (n) => ctx.logger.info(`key-forensics: examined ${n.toLocaleString()} candidate(s)...`),
+      // BOTH-call semantics: the additive input seam fires beside the
+      // unchanged logger line (CLI passes no seam).
+      onProgress: (n) => {
+        input.onProgress?.(n);
+        ctx.logger.info(`key-forensics: examined ${n.toLocaleString()} candidate(s)...`);
+      },
     });
   } catch (err) {
     const message = `key-forensics: wif-repair failed — ${(err as Error).message}`;
@@ -191,7 +202,12 @@ function runXprvRepair(input: KeyForensicsInput): KeyForensicsResult {
     result = repairExtendedKey(input.key, {
       maxUnknown: input.maxUnknown,
       all: input.all,
-      onProgress: (n) => ctx.logger.info(`key-forensics: examined ${n.toLocaleString()} candidate(s)...`),
+      // BOTH-call semantics: the additive input seam fires beside the
+      // unchanged logger line (CLI passes no seam).
+      onProgress: (n) => {
+        input.onProgress?.(n);
+        ctx.logger.info(`key-forensics: examined ${n.toLocaleString()} candidate(s)...`);
+      },
     });
   } catch (err) {
     const message = `key-forensics: xprv-repair failed — ${(err as Error).message}`;

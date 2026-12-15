@@ -392,6 +392,8 @@ export async function crack(
         break;
       }
 
+      options.onProgress?.({ candidatesTested: tested });
+
       renderer.update({
         candidatesTested: tested,
         nowMs: Date.now(),
