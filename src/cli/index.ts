@@ -22,6 +22,7 @@
 //   recover intake --output <profile.json>
 //   recover forensics <image>       (carve wallet fragments)
 //   recover artifacts <paths...>     (scan browser/clipboard/shell/export/note artifacts)
+//   recover key-forensics --mode <wif-repair|xprv-repair|nonce-reuse|bip85>
 //   recover report <session-dir>   (client deliverable; md + .enc, pdf optional)
 //   recover wipe <session-dir>     (shred the session dir; --dry-run to preview)
 
@@ -37,6 +38,7 @@ import { registerDecrypt } from "./commands/decrypt.js";
 import { registerIntake } from "./commands/intake.js";
 import { registerForensics } from "./commands/forensics.js";
 import { registerArtifacts } from "./commands/artifacts.js";
+import { registerKeyForensics } from "./commands/key-forensics.js";
 import { registerReport } from "./commands/report.js";
 import { registerWipe } from "./commands/wipe.js";
 
@@ -62,6 +64,7 @@ export function buildProgram(): Command {
   registerIntake(program);
   registerForensics(program);
   registerArtifacts(program);
+  registerKeyForensics(program);
   registerReport(program);
   registerWipe(program);
 
