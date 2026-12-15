@@ -199,15 +199,17 @@ export function registerBrainCrack(program: Command): void {
     )
     .action((opts: Record<string, unknown>, command: Command) => {
       const ctx = buildContextFromCommand(command);
-      void runBrainCrack({
+      return runBrainCrack({
         address: String(opts.address),
         coin: String(opts.coin),
         profile: String(opts.profile),
         gpu: opts.gpu !== false,
         ctx,
-      }).catch((err: Error) => {
-        ctx.logger.error(`brain-crack: ${err.message}`);
-        process.exitCode = 1;
-      });
+      })
+        .then(() => undefined)
+        .catch((err: Error) => {
+          ctx.logger.error(`brain-crack: ${err.message}`);
+          process.exitCode = 1;
+        });
     });
 }

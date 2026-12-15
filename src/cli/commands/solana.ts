@@ -192,17 +192,22 @@ export function registerSolana(program: Command): void {
   program
     .command("solana")
     .description("Import a Solana keypair JSON/base58 export and emit the Phantom-format private key")
-    .requiredOption("--keypair <source>", "keypair.json path, or a literal base58/base64 secret")
+    .requiredOption(
+      "--keypair <source>",
+      "keypair.json path (recommended — a file path avoids ps aux + shell history), or a literal base58/base64 secret (argv leaks via ps aux + shell history)"
+    )
     .option("--out <file>", "also write a solana-keygen-format keypair.json to this path")
     .action((opts: Record<string, unknown>, command: Command) => {
       const ctx = buildContextFromCommand(command);
-      void runSolana({
+      return runSolana({
         keypair: String(opts.keypair),
         out: typeof opts.out === "string" ? opts.out : undefined,
         ctx,
-      }).catch((err: Error) => {
-        ctx.logger.error(`solana: ${err.message}`);
-        process.exitCode = 1;
-      });
+      })
+        .then(() => undefined)
+        .catch((err: Error) => {
+          ctx.logger.error(`solana: ${err.message}`);
+          process.exitCode = 1;
+        });
     });
 }

@@ -1,6 +1,7 @@
 // `recover seed-recover (--phrase "<partial mnemonic>" | --phrase-file <path> |
 //   --phrase-stdin) --address <addr> --coin <btc|eth|cosmos>`
-//   [--positions "3,7"] [--passphrase <bip39pass>] [--no-gpu]`
+//   [--positions "3,7"] [--passphrase <bip39pass> | --passphrase-file <path> |
+//   --passphrase-stdin] [--no-gpu]`
 //
 // OFFLINE ONLY. Recovers a BIP-39 mnemonic with 1-4 unknown words by
 // enumerating wordlist combinations, filtering on the BIP-39 checksum, and
@@ -10,7 +11,9 @@
 // legacy --phrase flag (argv leaks via ps aux + shell history), a file, or
 // stdin. Exactly one source is required. File/stdin content is whitespace-
 // trimmed only at the ends — interior "?" unknown-word markers are preserved
-// verbatim.
+// verbatim. The OPTIONAL passphrase gets the same three sources
+// (--passphrase / --passphrase-file / --passphrase-stdin); supplying none is
+// fine and no source at all is the common case.
 //
 // SECURITY (guide §8.4): the recovered mnemonic goes to the TERMINAL ONLY via
 // `logger.reportSecret` — never to a log file, and never carried in the
@@ -196,7 +199,8 @@ export async function runSeedRecover(input: SeedRecoverInput): Promise<SeedRecov
 /**
  * Register `recover seed-recover (--phrase ... | --phrase-file <path> |
  * --phrase-stdin) --address ... --coin ...` [--positions "3,7"]
- * [--passphrase <pw>] [--no-gpu].
+ * [--passphrase <pw> | --passphrase-file <path> | --passphrase-stdin]
+ * [--no-gpu].
  */
 export function registerSeedRecover(program: Command): void {
   program
@@ -222,7 +226,18 @@ export function registerSeedRecover(program: Command): void {
       "--positions <list>",
       "1-indexed positions of unknown words (default: inferred from ? markers)"
     )
-    .option("--passphrase <pw>", "BIP-39 passphrase (25th word), if the wallet used one")
+    .option(
+      "--passphrase <pw>",
+      "BIP-39 passphrase (25th word), if the wallet used one. NOTE: argv is visible in ps aux and lands in shell history — prefer --passphrase-file or --passphrase-stdin"
+    )
+    .option(
+      "--passphrase-file <path>",
+      "read the passphrase from a file instead of argv (recommended; chmod 600 so only your user can read it; trailing whitespace is trimmed)"
+    )
+    .option(
+      "--passphrase-stdin",
+      "read the passphrase from stdin instead of argv (e.g. printf '%s' \"...\" | recover seed-recover --passphrase-stdin; trailing whitespace is trimmed)"
+    )
     .option("--no-gpu", "disable GPU acceleration (seed recovery is CPU-only today)")
     .action((opts: Record<string, unknown>, command: Command) => {
       const ctx = buildContextFromCommand(command);
@@ -238,12 +253,35 @@ export function registerSeedRecover(program: Command): void {
         process.exitCode = 1;
         return;
       }
+      // The passphrase is OPTIONAL: with no source given it stays undefined.
+      // With one or more, the resolver enforces the same exclusivity/trim/
+      // error semantics as the phrase family.
+      const passDirect = typeof opts.passphrase === "string" ? opts.passphrase : undefined;
+      const passFile =
+        typeof opts.passphraseFile === "string" ? opts.passphraseFile : undefined;
+      const passStdin = opts.passphraseStdin === true;
+      let passphrase: string | undefined;
+      if (passDirect !== undefined || passFile !== undefined || passStdin) {
+        const pass = resolveSecretInput({
+          command: "seed-recover",
+          name: "passphrase",
+          direct: passDirect,
+          file: passFile,
+          stdin: passStdin,
+        });
+        if (!pass.ok) {
+          ctx.logger.error(pass.error);
+          process.exitCode = 1;
+          return;
+        }
+        passphrase = pass.value;
+      }
       return runSeedRecover({
         phrase: secret.value,
         address: String(opts.address),
         coin: String(opts.coin),
         positions: typeof opts.positions === "string" ? opts.positions : undefined,
-        passphrase: typeof opts.passphrase === "string" ? opts.passphrase : undefined,
+        passphrase,
         gpu: opts.gpu !== false,
         ctx,
       })

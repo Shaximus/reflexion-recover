@@ -66,7 +66,7 @@ export type Bip85App = (typeof BIP85_APPS)[number];
 /** One derivation request. */
 export interface Bip85Request {
   app: Bip85App;
-  /** Final (non-hardened, per the spec's vectors) index. */
+  /** Final index — hardened, like every level of this derivation (BIP-85 v2.1.1 vectors). */
   index: number;
   /** App 39' only: BIP-39 word count (default 12). */
   words?: Bip39WordCount;
@@ -175,7 +175,7 @@ export function deriveBip85(root: BIP32Interface, req: Bip85Request): Bip85Deriv
       return finish(req, path, entropy, secret, label);
     }
     case 39: {
-      // BIP-39 mnemonic: language English (0'), word count, non-hardened index.
+      // BIP-39 mnemonic: language English (0'), word count, hardened index.
       const words = req.words ?? 12;
       if (!BIP39_WORD_COUNTS.includes(words)) {
         throw new Error(
@@ -195,7 +195,7 @@ export function deriveBip85(root: BIP32Interface, req: Bip85Request): Bip85Deriv
       };
     }
     case 128169: {
-      // HEX: leading numBytes of the entropy (16..64), non-hardened index.
+      // HEX: leading numBytes of the entropy (16..64), hardened index.
       const numBytes = req.hexBytes ?? 32;
       if (!Number.isInteger(numBytes) || numBytes < 16 || numBytes > 64) {
         throw new Error(`bip85: app 128169' hexBytes must be 16..64, got ${numBytes}`);

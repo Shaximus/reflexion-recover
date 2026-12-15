@@ -2,7 +2,7 @@
 //
 // OFFLINE ONLY. Exercises the command handlers directly (no process spawn) to
 // prove:
-//   - the program registers all 13 subcommands,
+//   - the program registers all subcommands (count asserted below),
 //   - `recover identify` classifies the synthetic keplr vault as "keplr",
 //   - `recover decrypt` with the correct password + correct expected address
 //     reports CONFIRMED, and — critically (guide §8.4) — the recovered

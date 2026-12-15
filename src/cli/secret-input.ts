@@ -1,5 +1,10 @@
-// Resolve secret material (mnemonic / partial phrase) for the three
-// secret-carrying commands WITHOUT leaking it through argv.
+// Resolve secret material (mnemonic / partial phrase / passphrase) WITHOUT
+// leaking it through argv. Generic over the flag family: callers pass
+// name: "mnemonic" | "phrase" | "passphrase" and every message, label and
+// derived flag (--<name>, --<name>-file, --<name>-stdin) follows. The
+// passphrase family is OPTIONAL — callers that treat the secret as optional
+// guard the zero-source case themselves and only call in when at least one
+// source was supplied.
 //
 // OFFLINE ONLY. The three mutually exclusive input sources:
 //   1. direct flag     (--mnemonic / --phrase)         — legacy; argv leaks via
@@ -20,7 +25,7 @@ import { readFileSync } from "node:fs";
 export interface SecretInputChoice {
   /** Command name for the error prefix, e.g. "path-scan". */
   command: string;
-  /** Option family name used to build flag labels: "mnemonic" or "phrase". */
+  /** Option family name used to build flag labels: "mnemonic", "phrase" or "passphrase". */
   name: string;
   /** Direct-flag value (undefined when not supplied). */
   direct?: string;

@@ -1,11 +1,12 @@
 // Secret-input resolver tests (task S — argv-leak security fix).
 //
 // OFFLINE ONLY. All three secret-carrying commands (path-scan,
-// passphrase-crack, seed-recover) resolve their mnemonic/phrase through the
-// shared resolveSecretInput(): the legacy direct flag (argv leaks via
-// ps aux + shell history), a --*-file, or a --*-stdin. This file pins the
-// resolver matrix for both flag families; the real commander actions are
-// driven end-to-end in tests/integration/secret-input-cli.test.ts.
+// passphrase-crack, seed-recover) resolve their mnemonic/phrase AND their
+// optional passphrase through the shared resolveSecretInput(): the legacy
+// direct flag (argv leaks via ps aux + shell history), a --*-file, or a
+// --*-stdin. This file pins the resolver matrix for every flag family
+// (mnemonic, phrase, passphrase); the real commander actions are driven
+// end-to-end in tests/integration/secret-input-cli.test.ts.
 
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -168,6 +169,55 @@ describe("resolveSecretInput — stdin source", () => {
     if (!result.ok) {
       expect(result.error).toContain("cannot read --phrase-stdin");
       expect(result.error).toContain("EBADF");
+    }
+  });
+});
+
+describe("resolveSecretInput — passphrase family (optional secret)", () => {
+  const PASSPHRASE = "MirrorBreak77#";
+
+  it("11. direct passphrase passes through byte-for-byte (backward compat, no trim)", () => {
+    const result = resolveSecretInput({
+      command: "path-scan",
+      name: "passphrase",
+      direct: ` ${PASSPHRASE} `,
+    });
+    expect(result).toEqual({ ok: true, value: ` ${PASSPHRASE} ` });
+  });
+
+  it("12. passphrase-file works and a trailing newline (echo) is trimmed", () => {
+    const path = writeSecret("passphrase.txt", `${PASSPHRASE}\n`);
+    const result = resolveSecretInput({
+      command: "path-scan",
+      name: "passphrase",
+      file: path,
+    });
+    expect(result).toEqual({ ok: true, value: PASSPHRASE });
+  });
+
+  it("13. passphrase-stdin works and surrounding whitespace is trimmed", () => {
+    const result = resolveSecretInput({
+      command: "seed-recover",
+      name: "passphrase",
+      stdin: true,
+      readStdin: () => `  ${PASSPHRASE} \n`,
+    });
+    expect(result).toEqual({ ok: true, value: PASSPHRASE });
+  });
+
+  it("14. more than one passphrase source errors and names the offending flags, never the secret", () => {
+    const result = resolveSecretInput({
+      command: "path-scan",
+      name: "passphrase",
+      direct: PASSPHRASE,
+      file: writeSecret("two-passphrase.txt", PASSPHRASE),
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContain("give exactly one passphrase source");
+      expect(result.error).toContain("--passphrase");
+      expect(result.error).toContain("--passphrase-file");
+      expect(result.error).not.toContain(PASSPHRASE);
     }
   });
 });

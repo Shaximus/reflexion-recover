@@ -1,6 +1,6 @@
 // `recover path-scan (--mnemonic "word1 ... wordN" | --mnemonic-file <path> |
-//   --mnemonic-stdin) [--passphrase <pw>] [--coin <btc|eth|cosmos|sol|all>]
-//   [--depth <n>]`
+//   --mnemonic-stdin) [--passphrase <pw> | --passphrase-file <path> |
+//   --passphrase-stdin] [--coin <btc|eth|cosmos|sol|all>] [--depth <n>]`
 //
 // OFFLINE ONLY. Derives addresses across ALL standard derivation paths for
 // the mnemonic (and optional passphrase) and prints them grouped by coin and
@@ -9,7 +9,9 @@
 //
 // The mnemonic reaches the command three ways (see ../secret-input.ts): the
 // legacy --mnemonic flag (argv leaks via ps aux + shell history), a file, or
-// stdin. Exactly one source is required.
+// stdin. Exactly one source is required. The OPTIONAL passphrase gets the
+// same three sources (--passphrase / --passphrase-file / --passphrase-stdin);
+// supplying none is fine and no source at all is the common case.
 //
 // SECURITY (guide §8.4): the mnemonic and passphrase are secrets and are NEVER
 // printed or logged; the derived addresses are NOT secrets and print to the
@@ -103,8 +105,8 @@ export async function runPathScan(input: PathScanInput): Promise<PathScanOutcome
 
 /**
  * Register `recover path-scan (--mnemonic "..." | --mnemonic-file <path> |
- * --mnemonic-stdin) [--passphrase <pw>] [--coin <btc|eth|cosmos|sol|all>]
- * [--depth <n>]`.
+ * --mnemonic-stdin) [--passphrase <pw> | --passphrase-file <path> |
+ * --passphrase-stdin] [--coin <btc|eth|cosmos|sol|all>] [--depth <n>]`.
  */
 export function registerPathScan(program: Command): void {
   program
@@ -124,7 +126,18 @@ export function registerPathScan(program: Command): void {
       "--mnemonic-stdin",
       "read the mnemonic from stdin instead of argv (e.g. printf '%s' \"...\" | recover path-scan --mnemonic-stdin; trailing whitespace is trimmed)"
     )
-    .option("--passphrase <pw>", "BIP-39 passphrase (25th word), if the wallet used one")
+    .option(
+      "--passphrase <pw>",
+      "BIP-39 passphrase (25th word), if the wallet used one. NOTE: argv is visible in ps aux and lands in shell history — prefer --passphrase-file or --passphrase-stdin"
+    )
+    .option(
+      "--passphrase-file <path>",
+      "read the passphrase from a file instead of argv (recommended; chmod 600 so only your user can read it; trailing whitespace is trimmed)"
+    )
+    .option(
+      "--passphrase-stdin",
+      "read the passphrase from stdin instead of argv (e.g. printf '%s' \"...\" | recover path-scan --passphrase-stdin; trailing whitespace is trimmed)"
+    )
     .option("--coin <coin>", "chain to scan: btc | eth | cosmos | sol | all", "all")
     .option("--depth <n>", "address indices to derive per path (default 5)", "5")
     .action((opts: Record<string, unknown>, command: Command) => {
@@ -141,9 +154,32 @@ export function registerPathScan(program: Command): void {
         process.exitCode = 1;
         return;
       }
+      // The passphrase is OPTIONAL: with no source given it stays undefined.
+      // With one or more, the resolver enforces the same exclusivity/trim/
+      // error semantics as the mnemonic family.
+      const passDirect = typeof opts.passphrase === "string" ? opts.passphrase : undefined;
+      const passFile =
+        typeof opts.passphraseFile === "string" ? opts.passphraseFile : undefined;
+      const passStdin = opts.passphraseStdin === true;
+      let passphrase: string | undefined;
+      if (passDirect !== undefined || passFile !== undefined || passStdin) {
+        const pass = resolveSecretInput({
+          command: "path-scan",
+          name: "passphrase",
+          direct: passDirect,
+          file: passFile,
+          stdin: passStdin,
+        });
+        if (!pass.ok) {
+          ctx.logger.error(pass.error);
+          process.exitCode = 1;
+          return;
+        }
+        passphrase = pass.value;
+      }
       return runPathScan({
         mnemonic: secret.value,
-        passphrase: typeof opts.passphrase === "string" ? opts.passphrase : undefined,
+        passphrase,
         coin: String(opts.coin),
         depth: Number(opts.depth),
         ctx,

@@ -209,11 +209,11 @@ export function registerArtifacts(program: Command): void {
         process.exitCode = 1;
         return;
       }
-      void runArtifacts({ paths, type, outputDir: opts.outputDir, ctx }).catch(
-        (err: Error) => {
+      return runArtifacts({ paths, type, outputDir: opts.outputDir, ctx })
+        .then(() => undefined)
+        .catch((err: Error) => {
           ctx.logger.error(`artifacts: ${err.message}`);
           process.exitCode = 1;
-        }
-      );
+        });
     });
 }
