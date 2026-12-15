@@ -19,6 +19,7 @@
     "ui:test": "vitest run --config ui/vitest.config.ts",
     "ui:build": "tsup --config ui/server/tsup.config.ts && vite build --config ui/client/vite.config.ts",
     "ui:start": "node ui/server/dist/index.js",
+    "ui:e2e": "tsx scripts/ui-e2e.ts",
     "ui:dev:server": "tsx ui/server/src/index.ts",
     "ui:dev:client": "vite --config ui/client/vite.config.ts"
   },
