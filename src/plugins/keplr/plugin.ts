@@ -21,7 +21,6 @@ import type {
   WalletType,
   VerifyResult,
 } from "../../types/wallet.js";
-import { formatPbkdf2Sha256 } from "../../crack/hashcat-bridge.js";
 import { decryptKeplr, KEPLR_PBKDF2_ITERATIONS, verifyMac } from "./kdf.js";
 import { parseKeplrVault, type KeplrKeyRing, type KeplrVaultParams } from "./vault-parser.js";
 
@@ -155,21 +154,9 @@ export class KeplrPlugin implements WalletPlugin {
     };
   }
 
-  /**
-   * GPU offload via hashcat mode 10900 (PBKDF2-HMAC-SHA256). The verification
-   * vector is the stored userPasswordMac.
-   */
-  hashcatLine(params: WalletParams): { mode: number; line: string } | null {
-    const vault = readVault(params);
-    // Keplr uses PBKDF2-HMAC-SHA256, 4000 iterations.
-    // The verification vector is the userPasswordMac.
-    return {
-      mode: 10900,
-      line: formatPbkdf2Sha256(
-        KEPLR_PBKDF2_ITERATIONS,
-        vault.userPasswordSalt,
-        vault.userPasswordMac
-      ),
-    };
+  // Keplr MAC is SHA256(derived[16:32]||cipher[16:32]), not raw PBKDF2 output.
+  // Mode 10900 can never match — return null to skip the wasted GPU attempt.
+  hashcatLine(_params: WalletParams): { mode: number; line: string } | null {
+    return null;
   }
 }
