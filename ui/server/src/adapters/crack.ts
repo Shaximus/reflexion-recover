@@ -4,6 +4,7 @@ import type { Writable } from "node:stream";
 import { detectWallet, getPlugin } from "../../../../src/identify/index.js";
 import { runCrack } from "../../../../src/cli/commands/crack.js";
 import { createQuietContext } from "../cli-context.js";
+import { resolveWithinRoots } from "../fs/paths.js";
 import type { JobContext, JobOutcome, JobRunner } from "../types.js";
 
 const paramsSchema = z.object({
@@ -23,10 +24,35 @@ export const crackRunner: JobRunner = {
     }
     const p = parsed.data;
 
+    // Allowed-roots resolution (mirrors the sync routes) BEFORE any filesystem
+    // access. Empty allowedRoots (JobService default in tests) = no restriction.
+    let walletFile = p.walletFile;
+    let profileFile = p.profileFile;
+    if (ctx.allowedRoots.length > 0) {
+      const w = resolveWithinRoots(ctx.allowedRoots, walletFile);
+      if (!w.ok) {
+        return {
+          status: "failed",
+          summary: { found: false },
+          error: `crack: path not under allowed roots (${w.reason}): "${walletFile}"`,
+        };
+      }
+      walletFile = w.path;
+      const pr = resolveWithinRoots(ctx.allowedRoots, profileFile);
+      if (!pr.ok) {
+        return {
+          status: "failed",
+          summary: { found: false },
+          error: `crack: path not under allowed roots (${pr.reason}): "${profileFile}"`,
+        };
+      }
+      profileFile = pr.path;
+    }
+
     // Pre-flight detection — runCrack also detects internally; this pre-flight
     // exists for a clean UI error on unrecognized wallets before any run starts,
     // and for the summary's walletType/detected metadata.
-    const detection = detectWallet({ kind: "path", path: p.walletFile });
+    const detection = detectWallet({ kind: "path", path: walletFile });
     if (detection.type === "unknown" || detection.confidence <= 0.5) {
       return {
         status: "failed",
@@ -47,8 +73,8 @@ export const crackRunner: JobRunner = {
     const { ctx: quiet } = createQuietContext(ctx.sessionDir);
     try {
       const outcome = await runCrack({
-        walletFile: p.walletFile,
-        profileFile: p.profileFile,
+        walletFile,
+        profileFile,
         // undefined => runCrack enables GPU (CLI parity); false => CPU-only.
         gpu: p.gpu,
         workers: p.workers,

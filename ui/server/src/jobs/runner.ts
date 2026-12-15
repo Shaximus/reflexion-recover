@@ -11,7 +11,9 @@ export class JobService {
     private readonly registry: JobRegistry,
     private readonly broadcaster: SseBroadcaster,
     private readonly sessionDir: string,
-    private readonly onSecret?: (jobId: string, s: { name: string; value: string }) => void
+    private readonly onSecret?: (jobId: string, s: { name: string; value: string }) => void,
+    /** Empty (default) means "no restriction" — adapters skip resolveWithinRoots. */
+    private readonly allowedRoots: string[] = []
   ) {}
 
   register(runner: JobRunner): void { this.runners.set(runner.capability, runner); }
@@ -37,6 +39,7 @@ export class JobService {
     const ctx: JobContext = {
       jobId,
       sessionDir: this.sessionDir,
+      allowedRoots: this.allowedRoots,
       params,
       emitProgress: (p: JobProgress) => {
         this.registry.transition(jobId, { progress: p });

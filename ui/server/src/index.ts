@@ -13,7 +13,13 @@ const registry = new JobRegistry(cfg.sessionDir);
 registry.markInterruptedOnBoot();
 const broadcaster = new SseBroadcaster();
 const vault = new SecretVault();
-const svc = new JobService(registry, broadcaster, cfg.sessionDir, (jobId, s) => vault.set(jobId, s.name, s.value));
+const svc = new JobService(
+  registry,
+  broadcaster,
+  cfg.sessionDir,
+  (jobId, s) => vault.set(jobId, s.name, s.value),
+  cfg.allowedRoots
+);
 svc.register(seedRecoverRunner);
 svc.register(crackRunner);
 const app = createApp(cfg, { jobsService: svc, broadcaster, vault });

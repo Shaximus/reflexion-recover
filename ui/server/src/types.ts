@@ -40,6 +40,8 @@ export interface JobRecord {
 export interface JobContext {
   jobId: string;
   sessionDir: string;
+  /** Server-configured allowed roots; empty means "no restriction" (adapters may skip resolution). */
+  allowedRoots: string[];
   params: Record<string, unknown>;
   emitProgress(p: JobProgress): void;
   emitResult(s: JobResultSummary): void;

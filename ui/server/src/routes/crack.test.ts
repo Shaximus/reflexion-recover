@@ -103,6 +103,34 @@ describe("crack adapter (job)", () => {
     expect(svc.get(job.jobId)?.error).toContain("unrecognized wallet");
   });
 
+  it("fails with a roots error before detection when params lie outside the allowed roots", async () => {
+    const cfg = loadConfig({
+      sessionDir: mkdtempSync(join(tmpdir(), "ui-crack-")),
+      allowedRoots: [mkdtempSync(join(tmpdir(), "ui-crack-root-"))],
+    });
+    const registry = new JobRegistry(cfg.sessionDir);
+    const broadcaster = new SseBroadcaster();
+    const vault = new SecretVault();
+    const svc = new JobService(registry, broadcaster, cfg.sessionDir, undefined, cfg.allowedRoots);
+    svc.register(crackRunner);
+    const app = createApp(cfg, { jobsService: svc, broadcaster, vault });
+    // Deliberately outside cfg.allowedRoots: a valid-looking Keplr vault in a
+    // third tmpdir. Resolution must reject it BEFORE detectWallet runs, so the
+    // error names the roots — never "unrecognized wallet".
+    const outside = join(mkdtempSync(join(tmpdir(), "ui-crack-outside-")), "test-vault.json");
+    copyFileSync(FIXTURE_VAULT, outside);
+    const res = await app.request("/api/jobs", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ capability: "crack", params: { walletFile: outside, profileFile: outside } }),
+    });
+    expect(res.status).toBe(202);
+    const { job } = (await res.json()) as { job: { jobId: string } };
+    expect(await pollTerminal(svc, job.jobId)).toBe("failed");
+    const rec = svc.get(job.jobId);
+    expect(rec?.error).toContain("path not under allowed roots");
+    expect(rec?.error).not.toContain("unrecognized wallet");
+  });
+
   it("rejects invalid params with a clean failed outcome", async () => {
     const { app, svc } = compose();
     const res = await app.request("/api/jobs", {

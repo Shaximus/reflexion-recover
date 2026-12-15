@@ -61,6 +61,7 @@ describe("GET /api/commands", () => {
       { id: "identify", mode: "sync", endpoint: "/api/sync/identify" },
       { id: "decrypt", mode: "sync", endpoint: "/api/sync/decrypt" },
     ]);
+    expect(body.commands.every((cmd) => cmd.label.length > 0)).toBe(true);
   });
 
   it("advertises no job entries when no job runners are registered", async () => {
