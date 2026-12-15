@@ -1,23 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { createApp } from "./app.js";
-import type { UiConfig } from "./types.js";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createApp } from "./app.js";
+import { loadConfig } from "./config.js";
+import { JobRegistry } from "./jobs/registry.js";
+import { SseBroadcaster } from "./jobs/broadcaster.js";
+import { JobService } from "./jobs/runner.js";
+import { SecretVault } from "./secrets/vault.js";
+import type { JobContext, JobOutcome } from "./types.js";
 
-function testConfig(): UiConfig {
-  return {
-    port: 4310,
-    host: "127.0.0.1",
-    sessionDir: mkdtempSync(join(tmpdir(), "ui-test-")),
-    allowedRoots: [tmpdir()],
-  };
+function compose() {
+  const cfg = loadConfig({ sessionDir: mkdtempSync(join(tmpdir(), "ui-test-")) });
+  const registry = new JobRegistry(cfg.sessionDir);
+  const broadcaster = new SseBroadcaster();
+  const vault = new SecretVault();
+  const svc = new JobService(registry, broadcaster, cfg.sessionDir);
+  return { cfg, svc, deps: { jobsService: svc, broadcaster, vault } };
 }
 
 describe("GET /api/health", () => {
   it("returns ok with session dir and uptime", async () => {
-    const cfg = testConfig();
-    const app = createApp(cfg, { jobs: undefined as never, vault: undefined as never, runners: undefined as never });
+    const { cfg, deps } = compose();
+    const app = createApp(cfg, deps);
     const res = await app.request("/api/health");
     expect(res.status).toBe(200);
     const body = (await res.json()) as { ok: boolean; sessionDir: string; uptimeMs: number };
@@ -28,11 +33,18 @@ describe("GET /api/health", () => {
 });
 
 describe("GET /api/commands", () => {
-  it("lists the seed-recover job capability", async () => {
-    const app = createApp(testConfig(), { jobs: undefined as never, vault: undefined as never, runners: undefined as never });
+  it("lists registered job capabilities from JobService", async () => {
+    const { cfg, svc, deps } = compose();
+    svc.register({
+      capability: "test-cap",
+      async run(_ctx: JobContext): Promise<JobOutcome> {
+        return { status: "not-found", summary: { found: false } };
+      },
+    });
+    const app = createApp(cfg, deps);
     const res = await app.request("/api/commands");
     expect(res.status).toBe(200);
     const body = (await res.json()) as { commands: { id: string; label: string; mode: string }[] };
-    expect(body.commands).toEqual([{ id: "seed-recover", label: "Seed Recover", mode: "job" }]);
+    expect(body.commands).toEqual([{ id: "test-cap", label: "test-cap", mode: "job" }]);
   });
 });

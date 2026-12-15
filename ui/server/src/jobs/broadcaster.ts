@@ -1,7 +1,5 @@
-export interface SseEvent {
-  event: string;
-  data: unknown;
-}
+import type { SseEvent } from "../types.js";
+export type { SseEvent };
 
 export class SseBroadcaster {
   private readonly listeners = new Map<string, Set<(e: SseEvent) => void>>();

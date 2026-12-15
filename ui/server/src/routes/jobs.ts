@@ -47,14 +47,17 @@ export function jobsRoutes(svc: JobService, broadcaster: SseBroadcaster, _cfg: U
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
         const enc = new TextEncoder();
+        let closed = false;
         const off = broadcaster.subscribe(id, (e: SseEvent) => {
           controller.enqueue(enc.encode(encodeSse(e)));
           if (e.event === "done" || e.event === "closed") {
             off();
+            if (closed) return;
+            closed = true;
             controller.close();
           }
         });
-        c.req.raw.signal.addEventListener("abort", () => { off(); controller.close(); });
+        c.req.raw.signal.addEventListener("abort", () => { off(); if (closed) return; closed = true; controller.close(); });
       },
     });
     return new Response(stream, {

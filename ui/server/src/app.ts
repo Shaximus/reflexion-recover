@@ -1,16 +1,22 @@
 import { Hono } from "hono";
 import { healthRoutes } from "./routes/health.js";
+import { jobsRoutes } from "./routes/jobs.js";
+import { secretsRoutes } from "./routes/secrets.js";
+import type { JobService } from "./jobs/runner.js";
+import type { SseBroadcaster } from "./jobs/broadcaster.js";
+import type { SecretVault } from "./secrets/vault.js";
 import type { UiConfig } from "./types.js";
 
-// Deps typed loosely until Tasks 2-4 land their modules; app factory wires routes.
 export interface AppDeps {
-  jobs: unknown; // JobRegistry (Task 2)
-  vault: unknown; // SecretVault (Task 4)
-  runners: unknown; // RunnerRegistry (Task 3)
+  jobsService: JobService;
+  broadcaster: SseBroadcaster;
+  vault: SecretVault;
 }
 
-export function createApp(cfg: UiConfig, _deps: AppDeps, startedAtMs: number = Date.now()): Hono {
+export function createApp(cfg: UiConfig, deps: AppDeps, startedAtMs: number = Date.now()): Hono {
   const app = new Hono();
-  app.route("/", healthRoutes(cfg, startedAtMs));
+  app.route("/", healthRoutes(cfg, deps.jobsService, startedAtMs));
+  app.route("/", jobsRoutes(deps.jobsService, deps.broadcaster, cfg));
+  app.route("/", secretsRoutes(deps.jobsService, deps.vault));
   return app;
 }

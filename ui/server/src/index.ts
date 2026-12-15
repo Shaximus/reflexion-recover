@@ -1,9 +1,18 @@
 import { serve } from "@hono/node-server";
 import { loadConfig } from "./config.js";
 import { createApp } from "./app.js";
+import { JobRegistry } from "./jobs/registry.js";
+import { SseBroadcaster } from "./jobs/broadcaster.js";
+import { JobService } from "./jobs/runner.js";
+import { SecretVault } from "./secrets/vault.js";
 
 const cfg = loadConfig();
-const app = createApp(cfg, { jobs: undefined as never, vault: undefined as never, runners: undefined as never });
+const registry = new JobRegistry(cfg.sessionDir);
+registry.markInterruptedOnBoot();
+const broadcaster = new SseBroadcaster();
+const vault = new SecretVault();
+const svc = new JobService(registry, broadcaster, cfg.sessionDir, (jobId, s) => vault.set(jobId, s.name, s.value));
+const app = createApp(cfg, { jobsService: svc, broadcaster, vault });
 
 serve({ fetch: app.fetch, port: cfg.port, hostname: cfg.host }, (info) => {
   console.log(`reflexion-recover UI server on http://${info.address}:${info.port} (session: ${cfg.sessionDir})`);

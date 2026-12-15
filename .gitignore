@@ -6,6 +6,7 @@ dist/
 sessions/
 *.session/
 secrets/
+!ui/server/src/secrets/
 # Progress ledger (SDD scratch) — git-ignored per subagent-driven-development skill
 .superpowers/
 # Any accidentally-captured real key material
