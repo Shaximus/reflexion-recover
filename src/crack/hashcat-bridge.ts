@@ -20,9 +20,10 @@
 // exactly why the scrypt-heavy formats are offloaded here.
 
 import { spawn, spawnSync } from "node:child_process";
-import { writeFileSync, unlinkSync } from "node:fs";
+import { writeFileSync, unlinkSync, mkdtempSync, rmdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { randomBytes } from "node:crypto";
 
 export function hashcatEnv(): NodeJS.ProcessEnv {
   const env = { ...process.env };
@@ -262,16 +263,12 @@ export async function runHashcat(
     // Write the candidates to a temp wordlist and the hash line to a temp hash
     // file. The wordlist contains candidate passwords (secrets), so both files
     // are deleted in the finally block — secrets never persist on disk.
-    const file = join(
-      tmpdir(),
-      `reflexion-hashcat-${process.pid}-${Date.now()}.txt`
-    );
-    const hashFile = join(
-      tmpdir(),
-      `reflexion-hashcat-hash-${process.pid}-${Date.now()}.txt`
-    );
-    writeFileSync(file, candidates.join("\n") + "\n", "utf8");
-    writeFileSync(hashFile, hashLine + "\n", "utf8");
+    const runDir = mkdtempSync(join(tmpdir(), "reflexion-"));
+    const nonce = randomBytes(8).toString("hex");
+    const file = join(runDir, `wordlist-${nonce}.txt`);
+    const hashFile = join(runDir, `hash-${nonce}.txt`);
+    writeFileSync(file, candidates.join("\n") + "\n", { mode: 0o600 });
+    writeFileSync(hashFile, hashLine + "\n", { mode: 0o600 });
 
     try {
       // Build the invocation: hashcat -m <mode> --quiet --potfile-disable
@@ -288,16 +285,9 @@ export async function runHashcat(
       if (!r) return null; // timed out / spawn error
       return parseCrack(r.stdout, candidates);
     } finally {
-      try {
-        unlinkSync(file);
-      } catch {
-        // best-effort cleanup
-      }
-      try {
-        unlinkSync(hashFile);
-      } catch {
-        // best-effort cleanup
-      }
+      try { unlinkSync(file); } catch { /* best-effort */ }
+      try { unlinkSync(hashFile); } catch { /* best-effort */ }
+      try { rmdirSync(runDir); } catch { /* best-effort */ }
     }
   } catch {
     return null;
