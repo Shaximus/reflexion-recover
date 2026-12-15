@@ -252,9 +252,9 @@ function absorb(
 
 /**
  * Write every hit's secret under `<outputDir>/<artifactType>/` using the
- * carver-style filename convention documented in this file's header. All
- * mnemonic hits are written; key hits are written only when valid (the carver's
- * convention). Returns the written file paths.
+ * carver-style filename convention documented in this file's header. All hits
+ * are written — key hits reach here already valid-only (rawScanBuffer applies
+ * the same hit-level filter as the carver). Returns the written file paths.
  */
 export async function writeArtifactSecrets(
   hits: ArtifactHit[],
@@ -273,7 +273,6 @@ export async function writeArtifactSecrets(
       path = join(dir, `mnemonic-${idx}-${slug}-${offset}.txt`);
       content = hit.phrase;
     } else {
-      if (!hit.valid) continue; // valid keys only — carver convention
       path = join(dir, `privkey-${idx}-${hit.format}-${slug}-${offset}.txt`);
       content = hit.key;
     }

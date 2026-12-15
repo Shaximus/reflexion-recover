@@ -20,10 +20,11 @@ export function isSqliteFile(head: Buffer): boolean {
 
 /**
  * Raw-scan a whole file buffer with E's scanners. Every hit's location is
- * "offset <n>" (n = byte offset in `buf`). Keys are reported regardless of
- * validity (hex keys have a high false-positive rate by design — see the key
- * scanner's header); output writing filters to valid keys only, matching the
- * carver's convention.
+ * "offset <n>" (n = byte offset in `buf`). Mnemonic hits are reported regardless
+ * of checksum validity (invalid ones are leads worth showing); KEY hits are
+ * filtered to VALID keys only here, matching the carver's hit-level filter
+ * (carver.ts `.filter((k) => k.valid)`) — a bare 64-hex run outside the
+ * secp256k1 range is usually a txid or hash, not a recoverable key.
  */
 export function rawScanBuffer(
   artifactType: ArtifactType,
@@ -43,7 +44,7 @@ export function rawScanBuffer(
       checksumValid: m.checksumValid,
     });
   }
-  for (const k of scanForPrivateKeys(buf)) {
+  for (const k of scanForPrivateKeys(buf).filter((k) => k.valid)) {
     hits.push({
       artifactType,
       sourcePath,
