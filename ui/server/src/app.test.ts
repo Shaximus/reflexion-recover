@@ -60,6 +60,7 @@ describe("GET /api/commands", () => {
       { id: "intake", mode: "sync", endpoint: "/api/intake" },
       { id: "identify", mode: "sync", endpoint: "/api/sync/identify" },
       { id: "decrypt", mode: "sync", endpoint: "/api/sync/decrypt" },
+      { id: "report", mode: "sync", endpoint: "/api/sync/report" },
     ]);
     expect(body.commands.every((cmd) => cmd.label.length > 0)).toBe(true);
   });
@@ -69,8 +70,35 @@ describe("GET /api/commands", () => {
     const app = createApp(cfg, deps);
     const res = await app.request("/api/commands");
     const body = (await res.json()) as { commands: { id: string; mode: string }[] };
-    expect(body.commands.map((cmd) => cmd.id)).toEqual(["intake", "identify", "decrypt"]);
+    expect(body.commands.map((cmd) => cmd.id)).toEqual(["intake", "identify", "decrypt", "report"]);
     expect(body.commands.every((cmd) => cmd.mode === "sync")).toBe(true);
+  });
+
+  it("serves the full seven-entry manifest once every job runner is registered", async () => {
+    const { cfg, svc, deps } = compose();
+    for (const capability of ["seed-recover", "crack", "wipe"]) {
+      svc.register({
+        capability,
+        async run(_ctx: JobContext): Promise<JobOutcome> {
+          return { status: "not-found", summary: { found: false } };
+        },
+      });
+    }
+    const app = createApp(cfg, deps);
+    const res = await app.request("/api/commands");
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      commands: { id: string; label: string; mode: string; endpoint: string }[];
+    };
+    expect(body.commands).toEqual([
+      { id: "seed-recover", label: "Seed Recover", mode: "job", endpoint: "/api/jobs" },
+      { id: "intake", label: "Intake", mode: "sync", endpoint: "/api/intake" },
+      { id: "identify", label: "Identify", mode: "sync", endpoint: "/api/sync/identify" },
+      { id: "decrypt", label: "Decrypt", mode: "sync", endpoint: "/api/sync/decrypt" },
+      { id: "crack", label: "Crack", mode: "job", endpoint: "/api/jobs" },
+      { id: "report", label: "Generate Report", mode: "sync", endpoint: "/api/sync/report" },
+      { id: "wipe", label: "Secure Wipe", mode: "job", endpoint: "/api/jobs" },
+    ]);
   });
 });
 

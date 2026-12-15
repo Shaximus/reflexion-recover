@@ -2,7 +2,7 @@
 // surfaces. `/api/commands` (routes/health.ts) serves: manifest entries whose
 // mode is "sync", PLUS job entries whose id has a registered runner in
 // JobService — the manifest never advertises a job capability that isn't
-// registered. Task 5 appends report + wipe.
+// registered. Seven entries: the complete M2 operator surface.
 
 export interface CapabilityManifestEntry {
   id: string;
@@ -17,4 +17,6 @@ export const CAPABILITY_MANIFEST: CapabilityManifestEntry[] = [
   { id: "identify", label: "Identify", mode: "sync", endpoint: "/api/sync/identify" },
   { id: "decrypt", label: "Decrypt", mode: "sync", endpoint: "/api/sync/decrypt" },
   { id: "crack", label: "Crack", mode: "job", endpoint: "/api/jobs" },
+  { id: "report", label: "Generate Report", mode: "sync", endpoint: "/api/sync/report" },
+  { id: "wipe", label: "Secure Wipe", mode: "job", endpoint: "/api/jobs" },
 ];

@@ -3,6 +3,8 @@ import { z } from "zod";
 import { resolveWithinRoots } from "../fs/paths.js";
 import { identifyFile } from "../adapters/identify.js";
 import { decryptFile } from "../adapters/decrypt.js";
+import { runReportSync } from "../adapters/report.js";
+import { previewWipe } from "../adapters/wipe.js";
 import type { SecretVault } from "../secrets/vault.js";
 import type { UiConfig } from "../types.js";
 
@@ -12,12 +14,23 @@ const decryptSchema = z.object({
   password: z.string(),
   expectedAddress: z.string().min(1).optional(),
 });
+const reportSchema = z.object({
+  sessionDir: z.string().min(1).optional(),
+  format: z.enum(["md", "pdf"]).optional(),
+  protectionPassword: z.string().optional(),
+  walletType: z.string().optional(),
+  verifiedAddress: z.string().optional(),
+  status: z.enum(["recovered", "not_recovered", "in_progress"]).optional(),
+});
+const wipePreviewSchema = z.object({ sessionDir: z.string().min(1).optional() });
 
 /**
- * Sync identify + decrypt routes. Sync results are never persisted (no job
- * record, no registry entry), so the decrypt response may carry the recovered
- * mnemonic inline in `secrets` (Cache-Control: no-store); the vault stays
- * job-only. `opts.vault` is accepted for future use and unused today.
+ * Sync identify + decrypt + report + wipe-preview routes. Sync results are
+ * never persisted (no job record, no registry entry), so the decrypt response
+ * may carry the recovered mnemonic inline in `secrets` (Cache-Control:
+ * no-store); the vault stays job-only. The report response is the ReportResult
+ * verbatim — the markdown is the client deliverable, not a secret, and the UI
+ * never persists it. `opts.vault` is accepted for future use and unused today.
  */
 export function syncRoutes(cfg: UiConfig, _opts: { vault?: SecretVault } = {}): Hono {
   const app = new Hono();
@@ -46,6 +59,37 @@ export function syncRoutes(cfg: UiConfig, _opts: { vault?: SecretVault } = {}): 
       });
       c.header("Cache-Control", "no-store");
       return c.json({ result, secrets });
+    } catch (err) {
+      return c.json({ error: { code: "internal", message: err instanceof Error ? err.message : String(err) } }, 500);
+    }
+  });
+  app.post("/api/sync/report", async (c) => {
+    const parsed = reportSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: { code: "bad-request", message: "invalid params" } }, 400);
+    const resolved = resolveWithinRoots(cfg.allowedRoots, parsed.data.sessionDir ?? cfg.sessionDir);
+    if (!resolved.ok) return c.json({ error: { code: resolved.reason, message: "path not under allowed roots" } }, 400);
+    try {
+      const result = await runReportSync(cfg, {
+        sessionDir: resolved.path,
+        format: parsed.data.format ?? "md",
+        protectionPassword: parsed.data.protectionPassword,
+        walletType: parsed.data.walletType,
+        verifiedAddress: parsed.data.verifiedAddress,
+        status: parsed.data.status,
+      });
+      return c.json(result);
+    } catch (err) {
+      return c.json({ error: { code: "internal", message: err instanceof Error ? err.message : String(err) } }, 500);
+    }
+  });
+  app.post("/api/sync/wipe-preview", async (c) => {
+    const parsed = wipePreviewSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: { code: "bad-request", message: "invalid params" } }, 400);
+    const resolved = resolveWithinRoots(cfg.allowedRoots, parsed.data.sessionDir ?? cfg.sessionDir);
+    if (!resolved.ok) return c.json({ error: { code: resolved.reason, message: "path not under allowed roots" } }, 400);
+    try {
+      const result = await previewWipe(cfg, resolved.path);
+      return c.json({ result });
     } catch (err) {
       return c.json({ error: { code: "internal", message: err instanceof Error ? err.message : String(err) } }, 500);
     }

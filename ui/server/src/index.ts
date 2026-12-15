@@ -7,6 +7,7 @@ import { JobService } from "./jobs/runner.js";
 import { SecretVault } from "./secrets/vault.js";
 import { seedRecoverRunner } from "./adapters/seed-recover.js";
 import { crackRunner } from "./adapters/crack.js";
+import { wipeRunner } from "./adapters/wipe.js";
 
 const cfg = loadConfig();
 const registry = new JobRegistry(cfg.sessionDir);
@@ -22,6 +23,7 @@ const svc = new JobService(
 );
 svc.register(seedRecoverRunner);
 svc.register(crackRunner);
+svc.register(wipeRunner);
 const app = createApp(cfg, { jobsService: svc, broadcaster, vault });
 
 serve({ fetch: app.fetch, port: cfg.port, hostname: cfg.host }, (info) => {
