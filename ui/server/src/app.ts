@@ -9,6 +9,7 @@ import { jobsRoutes } from "./routes/jobs.js";
 import { secretsRoutes } from "./routes/secrets.js";
 import { intakeRoutes } from "./routes/intake.js";
 import { syncRoutes } from "./routes/sync.js";
+import { agentOpsRoutes, type AgentOpsDeps } from "./routes/agent-ops.js";
 import type { JobService } from "./jobs/runner.js";
 import type { SseBroadcaster } from "./jobs/broadcaster.js";
 import type { SecretVault } from "./secrets/vault.js";
@@ -18,6 +19,7 @@ export interface AppDeps {
   jobsService: JobService;
   broadcaster: SseBroadcaster;
   vault: SecretVault;
+  agentOps?: AgentOpsDeps;
 }
 
 export function createApp(cfg: UiConfig, deps: AppDeps, startedAtMs: number = Date.now()): Hono {
@@ -34,6 +36,7 @@ export function createApp(cfg: UiConfig, deps: AppDeps, startedAtMs: number = Da
   app.route("/", fsRoutes(cfg));
   app.route("/", intakeRoutes(cfg));
   app.route("/", syncRoutes(cfg, { vault: deps.vault }));
+  if (deps.agentOps !== undefined) app.route("/", agentOpsRoutes(deps.agentOps));
 
   // Static client (production): serve the built SPA when present; index.html
   // fallback for non-/api GETs (SPA deep links).

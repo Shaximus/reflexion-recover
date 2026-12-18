@@ -1,0 +1,40 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { openStore } from "../../../src/agent-ops/store.js";
+import { createFeedBus } from "../../../src/agent-ops/feedbus.js";
+import { seedRoster } from "../../../src/agent-ops/roster.js";
+import { agentOpsRoutes, type AgentOpsDeps } from "./agent-ops.js";
+
+const okExec = { runStep: async () => ({ code: 0, out: "ok\n", err: "" }) };
+describe("agent-ops routes", () => {
+  let deps: AgentOpsDeps;
+  let app: ReturnType<typeof agentOpsRoutes>;
+  beforeEach(() => {
+    const store = openStore(join(mkdtempSync(join(tmpdir(), "rt-")), "t.db"));
+    deps = { store, bus: createFeedBus({ store, client: null }), executor: okExec, token: "tok" };
+    seedRoster(store);
+    app = agentOpsRoutes(deps);
+  });
+  it("lists seeded slots", async () => {
+    const res = await app.request("/api/agent-ops/slots");
+    const body = await res.json() as { slots: { id: string }[] };
+    expect(body.slots.map((s) => s.id)).toContain("slot-coder");
+  });
+  it("rejects bridge report with bad token", async () => {
+    const res = await app.request("/api/agent-ops/report", { method: "POST", headers: { authorization: "Bearer wrong" }, body: JSON.stringify({ slot_id: "slot-coder", run_label: "L", source_agent: "x", stream: "stdout", lines: ["a"] }) });
+    expect(res.status).toBe(401);
+  });
+  it("accepts bridge report with good token and feeds replay", async () => {
+    const post = await app.request("/api/agent-ops/report", { method: "POST", headers: { authorization: "Bearer tok" }, body: JSON.stringify({ slot_id: "slot-coder", run_label: "L", source_agent: "x", stream: "stdout", lines: ["a"] }) });
+    const { run_id } = await post.json() as { run_id: string };
+    const feed = await app.request(`/api/agent-ops/runs/${run_id}/feed?after=0`);
+    const body = await feed.json() as { events: { line: string }[] };
+    expect(body.events.map((e) => e.line)).toEqual(["a"]);
+  });
+  it("resume 404s when slot has no resumable run", async () => {
+    const res = await app.request("/api/agent-ops/slots/slot-plan/resume", { method: "POST" });
+    expect(res.status).toBe(404);
+  });
+});

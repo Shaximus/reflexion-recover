@@ -14,6 +14,7 @@ import { brainCrackRunner } from "./adapters/brain-crack.js";
 import { keyForensicsRunner } from "./adapters/key-forensics.js";
 import { artifactsRunner } from "./adapters/artifacts.js";
 import { forensicsRunner } from "./adapters/forensics.js";
+import { buildAgentOpsDeps } from "./adapters/agent-ops.js";
 
 const cfg = loadConfig();
 if (!isLoopback(cfg.host) && !cfg.token) {
@@ -38,7 +39,7 @@ svc.register(brainCrackRunner);
 svc.register(keyForensicsRunner);
 svc.register(artifactsRunner);
 svc.register(forensicsRunner);
-const app = createApp(cfg, { jobsService: svc, broadcaster, vault });
+const app = createApp(cfg, { jobsService: svc, broadcaster, vault, agentOps: buildAgentOpsDeps() });
 
 serve({ fetch: app.fetch, port: cfg.port, hostname: cfg.host }, (info) => {
   console.log(`reflexion-recover UI server on http://${info.address}:${info.port} (session: ${cfg.sessionDir})`);
