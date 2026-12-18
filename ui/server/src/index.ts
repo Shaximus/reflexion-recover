@@ -1,6 +1,6 @@
 import http from "node:http";
 import { randomUUID } from "node:crypto";
-import { createServerAdapter } from "@hono/node-server";
+import { createAdaptorServer } from "@hono/node-server";
 import { WebSocketServer } from "ws";
 import { createTerminalManager, nodePtyAdapter } from "../../../src/agent-ops/terminal.js";
 import { isLoopback } from "./auth.js";
@@ -48,7 +48,7 @@ const app = createApp(cfg, { jobsService: svc, broadcaster, vault, agentOps });
 
 const termMgr = createTerminalManager({ store: agentOps.store, adapterFactory: (shell, cols, rows) => nodePtyAdapter.spawn(shell, cols, rows) });
 const wss = new WebSocketServer({ noServer: true });
-const server = http.createServer(createServerAdapter(app.fetch));
+const server = createAdaptorServer(app.fetch);
 server.on("upgrade", (req, socket, head) => {
   const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
   if (!url.pathname.startsWith("/ws/terminal")) return;

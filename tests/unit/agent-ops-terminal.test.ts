@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openStore } from "../../src/agent-ops/store.js";
-import { createTerminalManager, type PtyAdapter } from "../../src/agent-ops/terminal.js";
+import { createTerminalManager } from "../../src/agent-ops/terminal.js";
 
 class FakePty {
   written: string[] = [];
@@ -14,14 +14,12 @@ class FakePty {
   onExit() {}
   kill() {}
 }
-const fakeAdapter: PtyAdapter = { spawn: () => new FakePty() };
-
 describe("terminal manager", () => {
   let store: ReturnType<typeof openStore>;
   beforeEach(() => { store = openStore(join(mkdtempSync(join(tmpdir(), "tm-")), "t.db")); });
   it("input reaches the pty and output is persisted and replayed", () => {
     const pty = new FakePty();
-    const mgr = createTerminalManager({ store, adapterFactory: (shell, cols, rows) => fakeAdapter.spawn(shell, cols, rows) });
+    const mgr = createTerminalManager({ store, adapterFactory: () => pty });
     const term = mgr.open("sess1", 80, 24);
     term.input("ls\n");
     expect(pty.written).toContain("ls\n");
@@ -32,7 +30,7 @@ describe("terminal manager", () => {
   });
   it("reconnect replays persisted scrollback", () => {
     const pty = new FakePty();
-    const mgr = createTerminalManager({ store, adapterFactory: () => fakeAdapter.spawn("sh", 80, 24) });
+    const mgr = createTerminalManager({ store, adapterFactory: () => pty });
     const term = mgr.open("sess2", 80, 24);
     term.attach({ send: () => {} });
     pty.dataCb?.("hello\r\n");
