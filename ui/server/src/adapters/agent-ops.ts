@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { openStore } from "../../../../src/agent-ops/store.js";
-import { createFeedBus } from "../../../../src/agent-ops/feedbus.js";
+import { createFeedBus, type RedisLike } from "../../../../src/agent-ops/feedbus.js";
 import { seedRoster } from "../../../../src/agent-ops/roster.js";
 import type { AgentOpsDeps } from "../routes/agent-ops.js";
 import type { Executor } from "../../../../src/agent-ops/dispatcher.js";
@@ -21,11 +21,63 @@ const shellExec: Executor = {
   }),
 };
 
-export function buildAgentOpsDeps(): AgentOpsDeps {
+export async function buildAgentOpsDeps(allowLocal: boolean): Promise<AgentOpsDeps> {
   mkdirSync(join(homedir(), ".reflexion-recover"), { recursive: true });
   const store = openStore(join(homedir(), ".reflexion-recover", "agent-ops.db"));
   seedRoster(store);
-  // Dragonfly client wired in T10 verification; degraded archive-only until then.
-  const bus = createFeedBus({ store, client: null });
-  return { store, bus, executor: shellExec, token: process.env.AGENT_OPS_TOKEN ?? "dev-token" };
+  const bus = createFeedBus({ store, client: await tryDragonfly() });
+  return { store, bus, executor: shellExec, token: process.env.AGENT_OPS_TOKEN ?? "dev-token", allowLocal };
+}
+
+interface AnyRedisClient {
+  connect(): Promise<unknown>;
+  ping(): Promise<unknown>;
+  quit(): Promise<unknown>;
+  on(ev: string, cb: (...a: unknown[]) => void): unknown;
+  xAdd(key: string, id: string, fields: Record<string, string>): Promise<unknown>;
+  xRead(keys: Record<string, string>): Promise<unknown>;
+  xTrim(key: string, opts: { MAXLEN?: number }): Promise<unknown>;
+  publish(channel: string, message: string): Promise<unknown>;
+  pSubscribe(pattern: string, cb: (ch: string, msg: string) => void): Promise<unknown>;
+}
+
+// Wraps a node-redis client into the feedbus RedisLike shape.
+// xRead returns [{ name, messages: [{ id, message }] }] which we remap to
+// { [stream]: [id, fields] } with the encoded payload under fields.payload.
+function wrapRedis(c: AnyRedisClient): RedisLike {
+  return {
+    xAdd: (key, id, fields) => c.xAdd(key, id, fields) as Promise<unknown>,
+    xRead: async (keys) => {
+      const key = Object.keys(keys)[0];
+      const id = keys[key];
+      const raw = (await c.xRead({ [key]: id } as never)) as { name: string; messages: { id: string; message: Record<string, string> }[] }[] | null;
+      const out: Record<string, [string, Record<string, string>][]> = {};
+      if (Array.isArray(raw)) {
+        for (const r of raw) out[r.name] = (r.messages ?? []).map((m) => [m.id, { payload: JSON.stringify(m.message) }]);
+      }
+      return out;
+    },
+    xTrim: (key, opts) => c.xTrim(key, opts) as Promise<unknown>,
+    publish: (channel, message) => c.publish(channel, message) as Promise<unknown>,
+    pSubscribe: (pattern, cb) => c.pSubscribe(pattern, cb) as Promise<unknown>,
+    quit: () => c.quit() as Promise<unknown>,
+  };
+}
+
+async function tryDragonfly(): Promise<RedisLike | null> {
+  const url = process.env.DRAGONFLY_URL ?? "redis://127.0.0.1:6380";
+  try {
+    const { createClient } = await import("redis");
+    const client = createClient({ url }) as unknown as AnyRedisClient;
+    client.on("error", () => { /* feedbus stays live-or-degraded; errors are non-fatal */ });
+    await Promise.race([
+      client.connect(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("connect timeout")), 500)),
+    ]);
+    await client.ping();
+    return wrapRedis(client);
+  } catch {
+    console.warn("agent-ops: dragonfly unreachable — degraded archive-only mode");
+    return null;
+  }
 }

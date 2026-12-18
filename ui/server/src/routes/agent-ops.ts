@@ -8,7 +8,7 @@ import { ingestReport } from "../../../../src/agent-ops/bridge.js";
 import { runChannel } from "../../../../src/agent-ops/feedbus.js";
 import { encodeSse } from "../jobs/broadcaster.js";
 
-export interface AgentOpsDeps { store: Store; bus: FeedBus; executor: Executor; token: string; }
+export interface AgentOpsDeps { store: Store; bus: FeedBus; executor: Executor; token: string; allowLocal: boolean; }
 
 const runSchema = z.object({
   task: z.object({ steps: z.array(z.object({ label: z.string(), cmd: z.string(), timeout_s: z.number().optional() })) }),
@@ -25,8 +25,18 @@ const reportSchema = z.object({
 
 export function agentOpsRoutes(deps: AgentOpsDeps): Hono {
   const app = new Hono();
+  // Mutating endpoints require the bridge token (header or ?token= for EventSource-style clients).
+  const requireToken = (c: { req: { header(name: string): string | undefined; query(name: string): string | undefined } }): Response | null => {
+    if (deps.allowLocal) return null;
+    const auth = c.req.header("authorization") ?? "";
+    const query = c.req.query("token");
+    if (auth === `Bearer ${deps.token}` || query === deps.token) return null;
+    return c.json({ error: { code: "unauthorized", message: "bad bridge token" } }, 401);
+  };
   app.get("/api/agent-ops/slots", (c) => c.json({ slots: deps.store.listSlots(), busDegraded: deps.bus.degraded() }));
   app.post("/api/agent-ops/slots/:id/run", async (c) => {
+    const un = requireToken(c);
+    if (un !== null) return un;
     const body = await c.req.json().catch(() => null);
     const parsed = runSchema.safeParse(body);
     if (!parsed.success) return c.json({ error: { code: "bad-request", message: parsed.error.message } }, 400);
@@ -38,6 +48,8 @@ export function agentOpsRoutes(deps: AgentOpsDeps): Hono {
     }
   });
   app.post("/api/agent-ops/slots/:id/resume", async (c) => {
+    const un = requireToken(c);
+    if (un !== null) return un;
     try {
       const run = await resume(deps.store, deps.bus, c.req.param("id"), deps.executor);
       return c.json({ run }, 202);
@@ -77,8 +89,8 @@ export function agentOpsRoutes(deps: AgentOpsDeps): Hono {
     return new Response(stream, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" } });
   });
   app.post("/api/agent-ops/report", async (c) => {
-    const auth = c.req.header("authorization") ?? "";
-    if (auth !== `Bearer ${deps.token}`) return c.json({ error: { code: "unauthorized", message: "bad bridge token" } }, 401);
+    const un = requireToken(c);
+    if (un !== null) return un;
     const body = await c.req.json().catch(() => null);
     const parsed = reportSchema.safeParse(body);
     if (!parsed.success) return c.json({ error: { code: "bad-request", message: parsed.error.message } }, 400);

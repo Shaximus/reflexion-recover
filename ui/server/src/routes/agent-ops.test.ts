@@ -13,7 +13,7 @@ describe("agent-ops routes", () => {
   let app: ReturnType<typeof agentOpsRoutes>;
   beforeEach(() => {
     const store = openStore(join(mkdtempSync(join(tmpdir(), "rt-")), "t.db"));
-    deps = { store, bus: createFeedBus({ store, client: null }), executor: okExec, token: "tok" };
+    deps = { store, bus: createFeedBus({ store, client: null }), executor: okExec, token: "tok", allowLocal: false };
     seedRoster(store);
     app = agentOpsRoutes(deps);
   });
@@ -25,6 +25,16 @@ describe("agent-ops routes", () => {
   it("rejects bridge report with bad token", async () => {
     const res = await app.request("/api/agent-ops/report", { method: "POST", headers: { authorization: "Bearer wrong" }, body: JSON.stringify({ slot_id: "slot-coder", run_label: "L", source_agent: "x", stream: "stdout", lines: ["a"] }) });
     expect(res.status).toBe(401);
+  });
+  it("rejects run and resume with bad token, accepts run with good token", async () => {
+    const bad = await app.request("/api/agent-ops/slots/slot-coder/run", { method: "POST", headers: { authorization: "Bearer wrong" }, body: JSON.stringify({ task: { steps: [{ label: "s", cmd: "true" }] } }) });
+    expect(bad.status).toBe(401);
+    const badResume = await app.request("/api/agent-ops/slots/slot-coder/resume", { method: "POST", headers: { authorization: "Bearer wrong" } });
+    expect(badResume.status).toBe(401);
+    const good = await app.request("/api/agent-ops/slots/slot-coder/run", { method: "POST", headers: { authorization: "Bearer tok" }, body: JSON.stringify({ task: { steps: [{ label: "s", cmd: "true" }] } }) });
+    expect(good.status).toBe(202);
+    const body = await good.json() as { run: { status: string } };
+    expect(body.run.status).toBe("completed");
   });
   it("accepts bridge report with good token and feeds replay", async () => {
     const post = await app.request("/api/agent-ops/report", { method: "POST", headers: { authorization: "Bearer tok" }, body: JSON.stringify({ slot_id: "slot-coder", run_label: "L", source_agent: "x", stream: "stdout", lines: ["a"] }) });
