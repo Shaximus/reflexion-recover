@@ -21,7 +21,8 @@ class FakeRedis implements RedisLike {
   }
   async xTrim(key: string, o: { MAXLEN?: number }) {
     const l = this.streams.get(key) ?? [];
-    if (o.MAXLEN) this.streams.set(key, l.slice(-o.MAXLEN));
+    if (o.MAXLEN === 0) this.streams.set(key, []);
+    else if (o.MAXLEN) this.streams.set(key, l.slice(-o.MAXLEN));
   }
   async publish(ch: string, m: string) { for (const s of this.subs) if (s.pattern === ch) s.cb(ch, m); return 1; }
   async pSubscribe(p: string, cb: (ch: string, msg: string) => void) { this.subs.push({ pattern: p, cb }); return 1; }

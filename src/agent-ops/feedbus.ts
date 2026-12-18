@@ -67,7 +67,8 @@ export function createFeedBus(opts: { store: Store; client?: RedisLike | null; f
       const entries = raw?.[streamKey(runId)] ?? [];
       const evs = entries.map(([, fields]) => decode(fields.payload));
       if (evs.length) await archive(evs);
-      await client!.xTrim(streamKey(runId), { MAXLEN: 1000 });
+      // drain moves the feed from live to archive: empty the stream once archived.
+      await client!.xTrim(streamKey(runId), { MAXLEN: 0 });
       return evs.length;
     },
     stop: async () => { if (!degraded()) await client!.quit(); },
