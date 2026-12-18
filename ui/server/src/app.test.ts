@@ -19,6 +19,23 @@ function compose() {
   return { cfg, svc, deps: { jobsService: svc, broadcaster, vault } };
 }
 
+const XRAY_WF_LABELS: [string, string][] = [
+  ["xray-wifi-survey", "Wi-Fi Site Survey"],
+  ["xray-evil-twin-baseline", "Evil Twin Baseline"],
+  ["xray-nzyme-monitor", "Nzyme Monitor"],
+  ["xray-ble-scan", "BLE Advertisement Scan"],
+  ["xray-ble-irk-track", "BLE IRK RPA Resolution"],
+  ["xray-cellular-baseline", "Cellular Baseline (SCAT)"],
+  ["xray-rayhunter-monitor", "Rayhunter LTE Monitor"],
+  ["xray-middlebox-detect", "Middlebox Detection Battery"],
+  ["xray-path-comparison", "A/B Path Comparison"],
+  ["xray-ooni-probe", "OONI Web Connectivity Probe"],
+  ["xray-correlate", "Cross-Domain Correlation"],
+  ["xray-full-recon", "Full Recon"],
+];
+const XRAY_SYNC_ENTRIES = XRAY_WF_LABELS.map(([id]) => ({ id, mode: "sync", endpoint: "/api/xray/run" }));
+const XRAY_FULL_ENTRIES = XRAY_WF_LABELS.map(([id, label]) => ({ id, label, mode: "sync", endpoint: "/api/xray/run", group: "Network X-Ray" }));
+
 describe("GET /api/health", () => {
   it("returns ok with session dir and uptime", async () => {
     const { cfg, deps } = compose();
@@ -64,6 +81,7 @@ describe("GET /api/commands", () => {
       { id: "solana", mode: "sync", endpoint: "/api/sync/solana" },
       { id: "path-scan", mode: "sync", endpoint: "/api/sync/path-scan" },
       { id: "agent-ops", mode: "sync", endpoint: "/api/agent-ops/slots" },
+      ...XRAY_SYNC_ENTRIES,
     ]);
     expect(body.commands.every((cmd) => cmd.label.length > 0)).toBe(true);
   });
@@ -73,11 +91,11 @@ describe("GET /api/commands", () => {
     const app = createApp(cfg, deps);
     const res = await app.request("/api/commands");
     const body = (await res.json()) as { commands: { id: string; mode: string }[] };
-    expect(body.commands.map((cmd) => cmd.id)).toEqual(["intake", "identify", "decrypt", "report", "solana", "path-scan", "agent-ops"]);
+    expect(body.commands.map((cmd) => cmd.id)).toEqual(["intake", "identify", "decrypt", "report", "solana", "path-scan", "agent-ops", ...XRAY_SYNC_ENTRIES.map((e) => e.id)]);
     expect(body.commands.every((cmd) => cmd.mode === "sync")).toBe(true);
   });
 
-  it("serves the full fifteen-entry manifest once every job runner is registered", async () => {
+  it("serves the full manifest once every job runner is registered", async () => {
     const { cfg, svc, deps } = compose();
     for (const capability of ["seed-recover", "crack", "wipe", "passphrase-crack", "brain-crack", "key-forensics", "artifacts", "forensics"]) {
       svc.register({
@@ -109,6 +127,7 @@ describe("GET /api/commands", () => {
       { id: "forensics", label: "Forensics Carve", mode: "job", endpoint: "/api/jobs" },
       { id: "path-scan", label: "Path Scan", mode: "sync", endpoint: "/api/sync/path-scan" },
       { id: "agent-ops", label: "Agent Ops", mode: "sync", endpoint: "/api/agent-ops/slots" },
+      ...XRAY_FULL_ENTRIES,
     ]);
   });
 });

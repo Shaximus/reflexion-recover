@@ -98,6 +98,8 @@ export default function App() {
       case "xray":
         return <XRayPage />;
       default:
+        // Manifest-driven Network X-Ray workflow entries (xray-<workflow-id>).
+        if (view.startsWith("xray-")) return <XRayPage initialWorkflow={view.slice("xray-".length)} />;
         return null;
     }
   };
@@ -117,7 +119,20 @@ export default function App() {
           {navItem("jobs", "Jobs", view === "jobs", () => { setSelectedJobId(null); setView("jobs"); })}
           {commands.length > 0 && (
             <div className="pt-2 mt-2 border-t border-neutral-800 space-y-1">
-              {commands.map((c) => navItem(c.id, c.label, view === c.id, () => openCommand(c.id)))}
+              {commands.map((c, i) => {
+                const prev = i > 0 ? commands[i - 1] : undefined;
+                const header = c.group !== undefined && c.group !== prev?.group && (
+                  <div key={`group-${c.group}`} className="pt-2 px-1 text-[10px] uppercase tracking-wide text-neutral-500">
+                    {c.group}
+                  </div>
+                );
+                return (
+                  <div key={c.id} className="space-y-1">
+                    {header}
+                    {navItem(c.id, c.label, view === c.id, () => openCommand(c.id))}
+                  </div>
+                );
+              })}
             </div>
           )}
           {manifestFailed && (

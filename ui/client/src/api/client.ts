@@ -93,7 +93,7 @@ export const revealSecrets = (id: string) =>
 // Types mirror the server DTOs in ui/server/src (manifest.ts, routes/*,
 // adapters/*) exactly; keep them in sync when the server contracts change.
 
-export interface ManifestCommandDTO { id: string; label: string; mode: "sync" | "job"; endpoint: string }
+export interface ManifestCommandDTO { id: string; label: string; mode: "sync" | "job"; endpoint: string; group?: string }
 export interface HealthDTO { ok: boolean; version: string; sessionDir: string; uptimeMs: number }
 
 export type IntakeCategory =

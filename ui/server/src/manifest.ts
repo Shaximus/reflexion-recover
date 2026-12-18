@@ -11,6 +11,8 @@ export interface CapabilityManifestEntry {
   label: string;
   mode: "sync" | "job";
   endpoint: string;
+  /** Optional sidebar group header (blueprint v3 X10: "Network X-Ray" section). */
+  group?: string;
 }
 
 export const CAPABILITY_MANIFEST: CapabilityManifestEntry[] = [
@@ -29,5 +31,17 @@ export const CAPABILITY_MANIFEST: CapabilityManifestEntry[] = [
   { id: "forensics", label: "Forensics Carve", mode: "job", endpoint: "/api/jobs" },
   { id: "path-scan", label: "Path Scan", mode: "sync", endpoint: "/api/sync/path-scan" },
   { id: "agent-ops", label: "Agent Ops", mode: "sync", endpoint: "/api/agent-ops/slots" },
-  { id: "xray", label: "Network X-Ray", mode: "job", endpoint: "/api/jobs" },
+  { id: "xray", label: "Network X-Ray", mode: "job", endpoint: "/api/jobs", group: "Network X-Ray" },
+  { id: "xray-wifi-survey", label: "Wi-Fi Site Survey", mode: "sync", endpoint: "/api/xray/run", group: "Network X-Ray" },
+  { id: "xray-evil-twin-baseline", label: "Evil Twin Baseline", mode: "sync", endpoint: "/api/xray/run", group: "Network X-Ray" },
+  { id: "xray-nzyme-monitor", label: "Nzyme Monitor", mode: "sync", endpoint: "/api/xray/run", group: "Network X-Ray" },
+  { id: "xray-ble-scan", label: "BLE Advertisement Scan", mode: "sync", endpoint: "/api/xray/run", group: "Network X-Ray" },
+  { id: "xray-ble-irk-track", label: "BLE IRK RPA Resolution", mode: "sync", endpoint: "/api/xray/run", group: "Network X-Ray" },
+  { id: "xray-cellular-baseline", label: "Cellular Baseline (SCAT)", mode: "sync", endpoint: "/api/xray/run", group: "Network X-Ray" },
+  { id: "xray-rayhunter-monitor", label: "Rayhunter LTE Monitor", mode: "sync", endpoint: "/api/xray/run", group: "Network X-Ray" },
+  { id: "xray-middlebox-detect", label: "Middlebox Detection Battery", mode: "sync", endpoint: "/api/xray/run", group: "Network X-Ray" },
+  { id: "xray-path-comparison", label: "A/B Path Comparison", mode: "sync", endpoint: "/api/xray/run", group: "Network X-Ray" },
+  { id: "xray-ooni-probe", label: "OONI Web Connectivity Probe", mode: "sync", endpoint: "/api/xray/run", group: "Network X-Ray" },
+  { id: "xray-correlate", label: "Cross-Domain Correlation", mode: "sync", endpoint: "/api/xray/run", group: "Network X-Ray" },
+  { id: "xray-full-recon", label: "Full Recon", mode: "sync", endpoint: "/api/xray/run", group: "Network X-Ray" },
 ];

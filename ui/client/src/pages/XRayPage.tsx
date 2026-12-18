@@ -28,10 +28,10 @@ function ToolDots({ tools }: { tools: WorkflowSummary["tools"] }) {
   );
 }
 
-export function XRayPage() {
+export function XRayPage({ initialWorkflow }: { initialWorkflow?: string }) {
   const [workflows, setWorkflows] = useState<WorkflowSummary[] | null>(null);
   const [jobs, setJobs] = useState<JobRow[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialWorkflow ?? null);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(() => {
