@@ -95,7 +95,7 @@ git commit -m "feat(agent-ops): types + deps (node-pty, ws, redis, @xterm/xterm)
 
 **Files:**
 - Create: `src/agent-ops/store.ts`
-- Test: `src/agent-ops/store.test.ts`
+- Test: `tests/unit/agent-ops-store.test.ts`
 
 **Interfaces:**
 - Consumes: types from T1; `better-sqlite3` (existing dep).
@@ -124,7 +124,7 @@ export interface Store {
 }
 ```
 
-- [ ] **Step 1: Write the failing test** `src/agent-ops/store.test.ts`
+- [ ] **Step 1: Write the failing test** `tests/unit/agent-ops-store.test.ts`
 
 ```ts
 import { describe, it, expect, beforeEach } from "vitest";
@@ -183,7 +183,7 @@ describe("store", () => {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `npx vitest run src/agent-ops/store.test.ts`
+Run: `npx vitest run tests/unit/agent-ops-store.test.ts`
 Expected: FAIL — cannot resolve `./store.js`.
 
 - [ ] **Step 3: Write minimal implementation** `src/agent-ops/store.ts`
@@ -265,13 +265,13 @@ export function openStore(path: string): Store {
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `npx vitest run src/agent-ops/store.test.ts && npm test && npm run ui:typecheck`
+Run: `npx vitest run tests/unit/agent-ops-store.test.ts && npm test && npm run ui:typecheck`
 Expected: PASS, exit 0.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/agent-ops/store.ts src/agent-ops/store.test.ts
+git add src/agent-ops/store.ts tests/unit/agent-ops-store.test.ts
 git commit -m "feat(agent-ops): SQLite store — schema, seq counters, archive, replay fallback"
 ```
 
@@ -281,7 +281,7 @@ git commit -m "feat(agent-ops): SQLite store — schema, seq counters, archive, 
 
 **Files:**
 - Create: `src/agent-ops/feedbus.ts`
-- Test: `src/agent-ops/feedbus.test.ts`
+- Test: `tests/unit/agent-ops-feedbus.test.ts`
 
 **Interfaces:**
 - Consumes: `Store` from T2; types from T1; `redis` package (client injectable for tests).
@@ -310,7 +310,7 @@ export function slotChannel(slotId: string): string; // `feed:slot:<id>`
 export function runChannel(runId: string): string;   // `feed:run:<id>` (pub/sub)
 ```
 
-- [ ] **Step 1: Write the failing test** `src/agent-ops/feedbus.test.ts` with a `FakeRedis` implementing `RedisLike` over in-memory maps (xAdd appends `{id, fields}`, xRead returns entries, xTrim slices, publish/pSubscribe loopback), and an openStore per test.
+- [ ] **Step 1: Write the failing test** `tests/unit/agent-ops-feedbus.test.ts` with a `FakeRedis` implementing `RedisLike` over in-memory maps (xAdd appends `{id, fields}`, xRead returns entries, xTrim slices, publish/pSubscribe loopback), and an openStore per test.
 
 ```ts
 import { describe, it, expect, beforeEach } from "vitest";
@@ -368,7 +368,7 @@ describe("feedbus", () => {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `npx vitest run src/agent-ops/feedbus.test.ts`
+Run: `npx vitest run tests/unit/agent-ops-feedbus.test.ts`
 Expected: FAIL — cannot resolve `./feedbus.js`.
 
 - [ ] **Step 3: Write minimal implementation** `src/agent-ops/feedbus.ts`
@@ -450,13 +450,13 @@ export function createFeedBus(opts: { store: Store; client?: RedisLike | null; f
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `npx vitest run src/agent-ops/feedbus.test.ts && npm test && npm run ui:typecheck`
+Run: `npx vitest run tests/unit/agent-ops-feedbus.test.ts && npm test && npm run ui:typecheck`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/agent-ops/feedbus.ts src/agent-ops/feedbus.test.ts
+git add src/agent-ops/feedbus.ts tests/unit/agent-ops-feedbus.test.ts
 git commit -m "feat(agent-ops): Dragonfly feed bus — streams, pub/sub, archive drain, degraded mode"
 ```
 
@@ -466,7 +466,7 @@ git commit -m "feat(agent-ops): Dragonfly feed bus — streams, pub/sub, archive
 
 **Files:**
 - Create: `src/agent-ops/roster.ts`
-- Test: `src/agent-ops/roster.test.ts`
+- Test: `tests/unit/agent-ops-roster.test.ts`
 
 **Interfaces:**
 - Consumes: `Store` from T2.
@@ -495,7 +495,7 @@ describe("roster", () => {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `npx vitest run src/agent-ops/roster.test.ts`
+Run: `npx vitest run tests/unit/agent-ops-roster.test.ts`
 Expected: FAIL — cannot resolve `./roster.js`.
 
 - [ ] **Step 3: Write minimal implementation** `src/agent-ops/roster.ts`
@@ -516,13 +516,13 @@ export function seedRoster(store: Store): Slot[] {
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `npx vitest run src/agent-ops/roster.test.ts && npm test && npm run ui:typecheck`
+Run: `npx vitest run tests/unit/agent-ops-roster.test.ts && npm test && npm run ui:typecheck`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/agent-ops/roster.ts src/agent-ops/roster.test.ts
+git add src/agent-ops/roster.ts tests/unit/agent-ops-roster.test.ts
 git commit -m "feat(agent-ops): roster slot seeding (coder/explore/plan/verify + operator)"
 ```
 ---
@@ -531,7 +531,7 @@ git commit -m "feat(agent-ops): roster slot seeding (coder/explore/plan/verify +
 
 **Files:**
 - Create: `src/agent-ops/dispatcher.ts`
-- Test: `src/agent-ops/dispatcher.test.ts`
+- Test: `tests/unit/agent-ops-dispatcher.test.ts`
 
 **Interfaces:**
 - Consumes: `Store` (T2), `FeedBus` (T3), types (T1).
@@ -599,7 +599,7 @@ describe("dispatcher", () => {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `npx vitest run src/agent-ops/dispatcher.test.ts`
+Run: `npx vitest run tests/unit/agent-ops-dispatcher.test.ts`
 Expected: FAIL — cannot resolve `./dispatcher.js`.
 
 - [ ] **Step 3: Write minimal implementation** `src/agent-ops/dispatcher.ts`
@@ -657,13 +657,13 @@ export async function resume(store: Store, bus: FeedBus, slotId: string, executo
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `npx vitest run src/agent-ops/dispatcher.test.ts && npm test && npm run ui:typecheck`
+Run: `npx vitest run tests/unit/agent-ops-dispatcher.test.ts && npm test && npm run ui:typecheck`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/agent-ops/dispatcher.ts src/agent-ops/dispatcher.test.ts
+git add src/agent-ops/dispatcher.ts tests/unit/agent-ops-dispatcher.test.ts
 git commit -m "feat(agent-ops): dispatcher — sequence dispatch/resume with ordered feeds"
 ```
 
@@ -673,7 +673,7 @@ git commit -m "feat(agent-ops): dispatcher — sequence dispatch/resume with ord
 
 **Files:**
 - Create: `src/agent-ops/bridge.ts`
-- Test: `src/agent-ops/bridge.test.ts`
+- Test: `tests/unit/agent-ops-bridge.test.ts`
 
 **Interfaces:**
 - Consumes: `Store` (T2), `FeedBus` (T3), types (T1).
@@ -716,7 +716,7 @@ describe("bridge", () => {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `npx vitest run src/agent-ops/bridge.test.ts`
+Run: `npx vitest run tests/unit/agent-ops-bridge.test.ts`
 Expected: FAIL — cannot resolve `./bridge.js`.
 
 - [ ] **Step 3: Write minimal implementation** `src/agent-ops/bridge.ts`
@@ -751,13 +751,13 @@ export async function ingestReport(store: Store, bus: FeedBus, report: BridgeRep
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `npx vitest run src/agent-ops/bridge.test.ts && npm test && npm run ui:typecheck`
+Run: `npx vitest run tests/unit/agent-ops-bridge.test.ts && npm test && npm run ui:typecheck`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/agent-ops/bridge.ts src/agent-ops/bridge.test.ts
+git add src/agent-ops/bridge.ts tests/unit/agent-ops-bridge.test.ts
 git commit -m "feat(agent-ops): bridge ingest — label-keyed bridge runs, event_id idempotency"
 ```
 
@@ -950,7 +950,7 @@ git commit -m "feat(agent-ops): REST+SSE routes, bridge token auth, app wiring"
 
 **Files:**
 - Create: `src/agent-ops/terminal.ts`
-- Test: `src/agent-ops/terminal.test.ts`
+- Test: `tests/unit/agent-ops-terminal.test.ts`
 - Modify: `ui/server/src/index.ts` (WebSocket upgrade for `/ws/terminal`)
 
 **Interfaces:**
@@ -1024,7 +1024,7 @@ describe("terminal manager", () => {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `npx vitest run src/agent-ops/terminal.test.ts`
+Run: `npx vitest run tests/unit/agent-ops-terminal.test.ts`
 Expected: FAIL — cannot resolve `./terminal.js`.
 
 - [ ] **Step 3: Write minimal implementation** `src/agent-ops/terminal.ts`
@@ -1095,7 +1095,7 @@ export function createTerminalManager(opts: { store: Store; adapterFactory: PtyA
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `npx vitest run src/agent-ops/terminal.test.ts && npm test && npm run ui:typecheck`
+Run: `npx vitest run tests/unit/agent-ops-terminal.test.ts && npm test && npm run ui:typecheck`
 Expected: PASS.
 
 - [ ] **Step 5: WS upgrade wiring in `ui/server/src/index.ts`**
@@ -1105,7 +1105,7 @@ On the underlying `http.IncomingMessage` upgrade event for paths starting with `
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/agent-ops/terminal.ts src/agent-ops/terminal.test.ts ui/server/src/index.ts
+git add src/agent-ops/terminal.ts tests/unit/agent-ops-terminal.test.ts ui/server/src/index.ts
 git commit -m "feat(agent-ops): PTY terminal manager + WebSocket wiring with scrollback replay"
 ```
 
