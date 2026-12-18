@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { authHeaders } from "../api/client";
 import { TerminalPanel } from "../components/TerminalPanel";
 
@@ -7,10 +7,14 @@ interface RunDTO { id: string; status: string; kind: string; }
 interface EventDTO { seq: number; line: string; stream: string; source: string; }
 interface SummaryDTO { slot: SlotDTO; lastRun: RunDTO | null; lastEvents: EventDTO[]; degraded: boolean; }
 
-function CardFeed({ runId }: { runId: string | null }) {
-  const [lines, setLines] = useState<string[]>([]);
+function CardFeed({ runId, initial }: { runId: string | null; initial: string[] }) {
+  const [lines, setLines] = useState<string[]>(initial);
+  const initialRef = useRef(initial);
+  initialRef.current = initial;
   useEffect(() => {
-    if (runId === null) { setLines([]); return; }
+    // seed from the archive once per run; live SSE appends from here on
+    setLines(initialRef.current);
+    if (runId === null) return;
     const es = new EventSource(`/api/agent-ops/runs/${runId}/events`);
     es.addEventListener("feed", (e) => {
       const ev = JSON.parse((e as MessageEvent).data) as EventDTO;
@@ -86,7 +90,7 @@ export function AgentOpsPage() {
               </div>
               <div className="mt-1 text-xs text-slate-500">last run: {s.lastRun?.id.slice(0, 8) ?? "none"}</div>
               <button className="mt-2 px-2 py-1 text-xs rounded bg-neutral-800 text-slate-200 disabled:opacity-40" disabled={busy === s.slot.id} onClick={() => resume(s.slot.id)}>Resume</button>
-              <CardFeed runId={s.lastRun?.id ?? null} />
+              <CardFeed runId={s.lastRun?.id ?? null} initial={s.lastEvents.map((e) => `${e.stream}: ${e.line}`)} />
             </div>
           ))}
         </div>
