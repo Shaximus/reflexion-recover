@@ -54,7 +54,7 @@ export function rpaCandidate(irkHex: string, prandHex: string): string {
   const block = Buffer.concat([Buffer.from(prandHex, "hex"), Buffer.alloc(8)]);
   const raw = cipher.update(block).subarray(0, 6);
   const pairs: string[] = [];
-  for (let i = 0; i < raw.length; i += 2) pairs.push(raw.subarray(i, i + 2).toString("hex").padStart(2, "0"));
+  for (let i = 0; i < raw.length; i += 1) pairs.push(raw.subarray(i, i + 1).toString("hex"));
   return pairs.join(":").toUpperCase();
 }
 
