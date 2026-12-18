@@ -8,7 +8,7 @@ import type { FeedEvent } from "../../src/agent-ops/types.js";
 
 class FakeRedis implements RedisLike {
   streams = new Map<string, { id: string; fields: Record<string, string> }[]>();
-  subs: ((ch: string, msg: string) => void)[] = [];
+  subs: { pattern: string; cb: (ch: string, msg: string) => void }[] = [];
   async xAdd(key: string, id: string, fields: Record<string, string>) {
     if (!this.streams.has(key)) this.streams.set(key, []);
     this.streams.get(key)!.push({ id, fields });
@@ -21,8 +21,8 @@ class FakeRedis implements RedisLike {
     const l = this.streams.get(key) ?? [];
     if (o.MAXLEN) this.streams.set(key, l.slice(-o.MAXLEN));
   }
-  async publish(ch: string, m: string) { for (const s of this.subs) s(ch, m); return 1; }
-  async pSubscribe(_p: string, cb: (ch: string, msg: string) => void) { this.subs.push(cb); return 1; }
+  async publish(ch: string, m: string) { for (const s of this.subs) if (s.pattern === ch) s.cb(ch, m); return 1; }
+  async pSubscribe(p: string, cb: (ch: string, msg: string) => void) { this.subs.push({ pattern: p, cb }); return 1; }
   async quit() { this.subs = []; }
 }
 const ev = (runId: string, seq: number, line: string): FeedEvent => ({ run_id: runId, seq, utc: "t", source: "a", stream: "stdout", line, meta: null });
