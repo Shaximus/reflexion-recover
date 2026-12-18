@@ -60,7 +60,7 @@ export function openStore(path: string): Store {
       const tx = db.transaction((evs: FeedEvent[]) => { for (const e of evs) ins.run(runId, e.seq, e.utc, e.source, e.stream, e.line, e.meta ? JSON.stringify(e.meta) : null); });
       tx(events);
     },
-    replayEvents: (runId, afterSeq) => db.prepare("SELECT run_id,seq,utc,source,stream,line,meta FROM events WHERE run_id=? AND seq>? ORDER BY seq").all(runId, afterSeq).map((r: RunRow & { meta: string | null; line: string } & FeedEvent) => ({ ...r, meta: r.meta ? JSON.parse(r.meta) : null })) as FeedEvent[],
+    replayEvents: (runId, afterSeq) => (db.prepare("SELECT run_id,seq,utc,source,stream,line,meta FROM events WHERE run_id=? AND seq>? ORDER BY seq").all(runId, afterSeq) as (Omit<FeedEvent, "meta"> & { meta: string | null })[]).map((r) => ({ ...r, meta: r.meta ? (JSON.parse(r.meta) as Record<string, unknown>) : null })) as FeedEvent[],
     hasEventId: (runId, eventId) => db.prepare("SELECT 1 FROM events WHERE run_id=? AND json_extract(meta,'$.event_id')=?").get(runId, eventId) !== undefined,
     insertSession: (s) => db.prepare("INSERT OR IGNORE INTO terminal_sessions (id,created_at,last_active) VALUES (?,?,?)").run(s.id, s.created_at, s.last_active),
     touchSession: (id) => db.prepare("UPDATE terminal_sessions SET last_active=? WHERE id=?").run(new Date().toISOString(), id),
