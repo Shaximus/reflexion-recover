@@ -3,7 +3,7 @@ import type { Store } from "./store.js";
 
 export interface RedisLike {
   xAdd(key: string, id: string, fields: Record<string, string>): Promise<unknown>;
-  xRead(keys: Record<string, string>[], opts?: { count?: number }): Promise<unknown>;
+  xRead(keys: Record<string, string>, opts?: { count?: number }): Promise<unknown>;
   xTrim(key: string, opts: { MAXLEN?: number }): Promise<unknown>;
   publish(channel: string, message: string): Promise<unknown>;
   pSubscribe(pattern: string, cb: (ch: string, msg: string) => void): Promise<unknown>;
@@ -47,8 +47,8 @@ export function createFeedBus(opts: { store: Store; client?: RedisLike | null; f
     replay: async (runId, afterSeq) => {
       const archived = opts.store.replayEvents(runId, afterSeq);
       if (degraded()) return archived;
-      const raw = (await client!.xRead({ [streamKey(runId)]: "0" })) as { [k: string]: [string, Record<string, string>][] }[] | undefined;
-      const entries = raw?.[0] ?? [];
+      const raw = (await client!.xRead({ [streamKey(runId)]: "0" })) as Record<string, [string, Record<string, string>][]> | undefined;
+      const entries = raw?.[streamKey(runId)] ?? [];
       const live: FeedEvent[] = [];
       for (const [, fields] of entries) {
         const payload = fields.payload;
@@ -63,8 +63,8 @@ export function createFeedBus(opts: { store: Store; client?: RedisLike | null; f
     },
     drain: async (runId) => {
       if (degraded()) return 0;
-      const raw = (await client!.xRead({ [streamKey(runId)]: "0" })) as { [k: string]: [string, Record<string, string>][] }[] | undefined;
-      const entries = raw?.[0] ?? [];
+      const raw = (await client!.xRead({ [streamKey(runId)]: "0" })) as Record<string, [string, Record<string, string>][]> | undefined;
+      const entries = raw?.[streamKey(runId)] ?? [];
       const evs = entries.map(([, fields]) => decode(fields.payload));
       if (evs.length) await archive(evs);
       await client!.xTrim(streamKey(runId), { MAXLEN: 1000 });

@@ -14,8 +14,10 @@ class FakeRedis implements RedisLike {
     this.streams.get(key)!.push({ id, fields });
     return id;
   }
-  async xRead(keys: Record<string, string>[]) {
-    return keys.map((k) => (this.streams.get(Object.keys(k)[0]) ?? []).map(({ id, fields }) => [id, fields]));
+  async xRead(keys: Record<string, string>) {
+    const out: Record<string, [string, Record<string, string>][]> = {};
+    for (const k of Object.keys(keys)) out[k] = (this.streams.get(k) ?? []).map(({ id, fields }) => [id, fields] as [string, Record<string, string>]);
+    return out;
   }
   async xTrim(key: string, o: { MAXLEN?: number }) {
     const l = this.streams.get(key) ?? [];
