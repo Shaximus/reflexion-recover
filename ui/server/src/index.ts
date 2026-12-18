@@ -18,6 +18,7 @@ import { keyForensicsRunner } from "./adapters/key-forensics.js";
 import { artifactsRunner } from "./adapters/artifacts.js";
 import { forensicsRunner } from "./adapters/forensics.js";
 import { buildAgentOpsDeps } from "./adapters/agent-ops.js";
+import { buildXrayRunner } from "./adapters/xray.js";
 
 const cfg = loadConfig();
 if (!isLoopback(cfg.host) && !cfg.token) {
@@ -42,6 +43,7 @@ svc.register(brainCrackRunner);
 svc.register(keyForensicsRunner);
 svc.register(artifactsRunner);
 svc.register(forensicsRunner);
+svc.register(buildXrayRunner(broadcaster));
 const agentOps = await buildAgentOpsDeps(isLoopback(cfg.host) && !cfg.token, cfg.token ?? null);
 const app = createApp(cfg, { jobsService: svc, broadcaster, vault, agentOps });
 
