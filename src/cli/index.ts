@@ -27,6 +27,8 @@
 //     (Solana keypair import — no password; emits the Phantom-format private key)
 //   recover report <session-dir>   (client deliverable; md + .enc, pdf optional)
 //   recover wipe <session-dir>     (shred the session dir; --dry-run to preview)
+//   recover xray list|check|run|status|report|resolve-irk|correlate
+//     (Network X-Ray workflows — passive capture + measurement, blueprint v3 X7)
 
 import { Command } from "commander";
 
@@ -44,6 +46,7 @@ import { registerKeyForensics } from "./commands/key-forensics.js";
 import { registerSolana } from "./commands/solana.js";
 import { registerReport } from "./commands/report.js";
 import { registerWipe } from "./commands/wipe.js";
+import { registerXray } from "./commands/xray.js";
 
 /** Build the fully-wired commander program (used by the entry point and tests). */
 export function buildProgram(): Command {
@@ -71,6 +74,7 @@ export function buildProgram(): Command {
   registerSolana(program);
   registerReport(program);
   registerWipe(program);
+  registerXray(program);
 
   return program;
 }

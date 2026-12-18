@@ -1,5 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { createRunDir, finalizeEvidence, sensorInfo } from "./evidence.js";
 import { interpolate, resolveParams } from "./loader.js";
 import { checkTools, missingRequired, type ToolStatus } from "./tool-check.js";
@@ -84,5 +86,7 @@ export async function runWorkflow(workflow: Workflow, provided: Record<string, u
     status,
     sensor: sensorInfo(),
   });
-  return { runId, workflowId: workflow.id, status, steps, outdir, manifestPath, manifestHash, metadataPath, startedAt, endedAt, missingTools: missing.map((m) => m.bin) };
+  const result: RunResult = { runId, workflowId: workflow.id, status, steps, outdir, manifestPath, manifestHash, metadataPath, startedAt, endedAt, missingTools: missing.map((m) => m.bin) };
+  writeFileSync(join(outdir, "run-result.json"), `${JSON.stringify(result, null, 2)}\n`);
+  return result;
 }
