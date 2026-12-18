@@ -50,16 +50,20 @@ function wrapRedis(c: AnyRedisClient): RedisLike {
     xRead: async (keys) => {
       const key = Object.keys(keys)[0] ?? "";
       const id = keys[key] ?? "0";
-      const raw = (await c.xRead({ [key]: id } as never)) as { name: string; messages: { id: string; message: Record<string, string> }[] }[] | null;
+      const raw = (await c.xRead({ key, id } as never)) as { name?: string; messages?: { id: string; message: Record<string, string> }[] }[] | null;
       const out: Record<string, [string, Record<string, string>][]> = {};
       if (Array.isArray(raw)) {
-        for (const r of raw) out[r.name] = (r.messages ?? []).map((m) => [m.id, { payload: JSON.stringify(m.message) }]);
+        for (const r of raw) {
+          const name = r.name ?? key;
+          out[name] = (r.messages ?? []).map((m) => [m.id, { payload: JSON.stringify(m.message) }]);
+        }
       }
       return out;
     },
-    xTrim: (key, opts) => c.xTrim(key, opts) as Promise<unknown>,
+    xTrim: (key, opts) => c.xTrim(key, "MAXLEN", opts.MAXLEN ?? 1000) as Promise<unknown>,
     publish: (channel, message) => c.publish(channel, message) as Promise<unknown>,
-    pSubscribe: (pattern, cb) => c.pSubscribe(pattern, cb) as Promise<unknown>,
+    // node-redis v5 delivers (message, channel); feedbus expects (channel, message).
+    pSubscribe: (pattern, cb) => c.pSubscribe(pattern, (msg, ch) => cb(ch, msg)) as Promise<unknown>,
     quit: () => c.quit() as Promise<unknown>,
   };
 }
