@@ -71,7 +71,7 @@ export interface TaskDef { steps: TaskStep[]; }
 export interface Task { id: string; slot_id: string; name: string; definition: TaskDef; created_at: string; updated_at: string; }
 export type RunKind = "dispatch" | "bridge";
 export type RunStatus = "running" | "stopped" | "failed" | "completed";
-export interface Run { id: string; slot_id: string; task_id: string | null; kind: RunKind; status: RunStatus; started_at: string; ended_at: string | null; resume_of: string | null; label: string | null; }
+export interface Run { id: string; slot_id: string; task_id: string | null; kind: RunKind; status: RunStatus; started_at: string; ended_at: string | null; resume_of: string | null; label: string | null; params: Record<string, string> | null; }
 export type FeedStream = "stdout" | "stderr" | "status";
 export interface FeedEvent { run_id: string; seq: number; utc: string; source: string; stream: FeedStream; line: string; meta: Record<string, unknown> | null; }
 export interface TerminalSession { id: string; created_at: string; last_active: string; }
@@ -219,27 +219,29 @@ export function openStore(path: string): Store {
   db.exec(`
     CREATE TABLE IF NOT EXISTS slots (id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'roster', created_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, slot_id TEXT NOT NULL REFERENCES slots(id), name TEXT NOT NULL, definition JSON NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, slot_id TEXT NOT NULL REFERENCES slots(id), task_id TEXT REFERENCES tasks(id), kind TEXT NOT NULL CHECK(kind IN ('dispatch','bridge')), status TEXT NOT NULL CHECK(status IN ('running','stopped','failed','completed')), started_at TEXT NOT NULL, ended_at TEXT, resume_of TEXT REFERENCES runs(id), label TEXT);
+    CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, slot_id TEXT NOT NULL REFERENCES slots(id), task_id TEXT REFERENCES tasks(id), kind TEXT NOT NULL CHECK(kind IN ('dispatch','bridge')), status TEXT NOT NULL CHECK(status IN ('running','stopped','failed','completed')), started_at TEXT NOT NULL, ended_at TEXT, resume_of TEXT REFERENCES runs(id), label TEXT, params JSON);
     CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NULL, seq INTEGER NOT NULL, utc TEXT NOT NULL, source TEXT NOT NULL, stream TEXT NOT NULL, line TEXT NOT NULL, meta JSON, UNIQUE(run_id, seq));
     CREATE TABLE IF NOT EXISTS terminal_sessions (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, last_active TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS terminal_output (session_id TEXT NOT NULL, seq INTEGER NOT NULL, utc TEXT NOT NULL, chunk TEXT NOT NULL, PRIMARY KEY(session_id, seq));
   `);
-  const runCols = "id, slot_id, task_id, kind, status, started_at, ended_at, resume_of, label";
+  const runCols = "id, slot_id, task_id, kind, status, started_at, ended_at, resume_of, label, params";
+  const rowToRun = (row: Run & { params: string | null } | undefined): Run | undefined =>
+    row === undefined ? undefined : { ...row, params: row.params ? (JSON.parse(row.params) as Record<string, string>) : null };
   return {
     insertSlot: (s) => db.prepare("INSERT OR IGNORE INTO slots (id,name,role,kind,created_at) VALUES (?,?,?,?,?)").run(s.id, s.name, s.role, s.kind, s.created_at),
     listSlots: () => db.prepare("SELECT id,name,role,kind,created_at FROM slots ORDER BY created_at").all() as Slot[],
     insertTask: (t) => db.prepare("INSERT INTO tasks (id,slot_id,name,definition,created_at,updated_at) VALUES (?,?,?,?,?,?)").run(t.id, t.slot_id, t.name, JSON.stringify(t.definition), t.created_at, t.updated_at),
     listTasks: (slotId) => (slotId ? db.prepare("SELECT id,slot_id,name,definition,created_at,updated_at FROM tasks WHERE slot_id=?").all(slotId) : db.prepare("SELECT id,slot_id,name,definition,created_at,updated_at FROM tasks").all()) as Task[],
-    insertRun: (r) => db.prepare("INSERT INTO runs (id,slot_id,task_id,kind,status,started_at,ended_at,resume_of,label) VALUES (?,?,?,?,?,?,?,?,?)").run(r.id, r.slot_id, r.task_id, r.kind, r.status, r.started_at, r.ended_at, r.resume_of, r.label),
-    getRun: (id) => db.prepare(`SELECT ${runCols} FROM runs WHERE id=?`).get(id) as Run | undefined,
+    insertRun: (r) => db.prepare("INSERT INTO runs (id,slot_id,task_id,kind,status,started_at,ended_at,resume_of,label,params) VALUES (?,?,?,?,?,?,?,?,?,?)").run(r.id, r.slot_id, r.task_id, r.kind, r.status, r.started_at, r.ended_at, r.resume_of, r.label, r.params ? JSON.stringify(r.params) : null),
+    getRun: (id) => rowToRun(db.prepare(`SELECT ${runCols} FROM runs WHERE id=?`).get(id) as Run & { params: string | null } | undefined),
     updateRun: (id, patch) => {
       const sets: string[] = []; const vals: unknown[] = [];
       if (patch.status !== undefined) { sets.push("status=?"); vals.push(patch.status); }
       if (patch.ended_at !== undefined) { sets.push("ended_at=?"); vals.push(patch.ended_at); }
       if (sets.length) db.prepare(`UPDATE runs SET ${sets.join(",")} WHERE id=?`).run(...vals, id);
     },
-    lastRunForSlot: (slotId) => db.prepare(`SELECT ${runCols} FROM runs WHERE slot_id=? ORDER BY started_at DESC, id DESC LIMIT 1`).get(slotId) as Run | undefined,
-    runByLabel: (slotId, label) => db.prepare(`SELECT ${runCols} FROM runs WHERE slot_id=? AND label=? AND kind='bridge'`).get(slotId, label) as Run | undefined,
+    lastRunForSlot: (slotId) => rowToRun(db.prepare(`SELECT ${runCols} FROM runs WHERE slot_id=? ORDER BY started_at DESC, id DESC LIMIT 1`).get(slotId) as Run & { params: string | null } | undefined),
+    runByLabel: (slotId, label) => rowToRun(db.prepare(`SELECT ${runCols} FROM runs WHERE slot_id=? AND label=? AND kind='bridge'`).get(slotId, label) as Run & { params: string | null } | undefined),
     nextSeq: (runId) => { const r = db.prepare("SELECT COALESCE(MAX(seq),0)+1 AS n FROM events WHERE run_id=?").get(runId) as { n: number }; return r.n; },
     appendEvents: (runId, events) => {
       const ins = db.prepare("INSERT OR IGNORE INTO events (run_id,seq,utc,source,stream,line,meta) VALUES (?,?,?,?,?,?,?)");
@@ -590,6 +592,7 @@ describe("dispatcher", () => {
     expect(second.resume_of).toBe(first.id);
     expect(second.task_id).toBe("t1");
     expect(second.status).toBe("completed");
+    expect(second.params).toEqual({ name: "x" });
   });
 });
 ```
@@ -619,7 +622,7 @@ export function interpolate(cmd: string, params: Record<string, string>): string
 
 export async function dispatch(store: Store, bus: FeedBus, args: { slotId: string; task: TaskDef; taskId: string | null; kind: RunKind; resumeOf?: string | null; params: Record<string, string>; executor: Executor; source?: string }): Promise<Run> {
   const source = args.source ?? "dispatcher";
-  const run: Run = { id: randomUUID(), slot_id: args.slotId, task_id: args.taskId, kind: args.kind, status: "running", started_at: new Date().toISOString(), ended_at: null, resume_of: args.resumeOf ?? null, label: null };
+  const run: Run = { id: randomUUID(), slot_id: args.slotId, task_id: args.taskId, kind: args.kind, status: "running", started_at: new Date().toISOString(), ended_at: null, resume_of: args.resumeOf ?? null, label: null, params: args.params };
   store.insertRun(run);
   const emit = async (stream: FeedEvent["stream"], line: string): Promise<void> => {
     const ev: FeedEvent = { run_id: run.id, seq: store.nextSeq(run.id), utc: new Date().toISOString(), source, stream, line, meta: null };
@@ -648,7 +651,7 @@ export async function resume(store: Store, bus: FeedBus, slotId: string, executo
   const tasks = store.listTasks(slotId);
   const task = tasks.find((t) => t.id === last.task_id);
   if (task === undefined) throw new Error(`task ${last.task_id} missing`);
-  return dispatch(store, bus, { slotId, task: task.definition, taskId: task.id, kind: "dispatch", resumeOf: last.id, params: {}, executor, source: "resume" });
+  return dispatch(store, bus, { slotId, task: task.definition, taskId: task.id, kind: "dispatch", resumeOf: last.id, params: last.params ?? {}, executor, source: "resume" });
 }
 ```
 
