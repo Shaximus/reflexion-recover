@@ -1,0 +1,27 @@
+{
+  "id": "evil-twin-baseline",
+  "name": "Evil Twin Baseline",
+  "description": "Capture your own AP's beacon fingerprint (IE + signal) as the expected state Nzyme-style monitors compare against.",
+  "category": "wifi",
+  "tools": [
+    { "bin": "kismet", "pkg": "kismet", "check": "kismet --version", "optional": false },
+    { "bin": "tshark", "pkg": "wireshark", "check": "tshark --version", "optional": false }
+  ],
+  "params": [
+    { "id": "interface", "label": "Monitor-mode interface", "type": "string", "required": true },
+    { "id": "known-bssid", "label": "Known-good BSSID", "type": "string", "required": true },
+    { "id": "duration", "label": "Capture duration (seconds)", "type": "number", "required": false, "default": 300 }
+  ],
+  "steps": [
+    { "label": "Create output directory", "cmd": "mkdir -p {{outdir}}/evil-twin-baseline-{{timestamp}}", "stream": false, "skip_on_error": false },
+    { "label": "Capture beacons", "cmd": "kismet -c {{interface}} --override kismetdb_log_prefix={{outdir}}/evil-twin-baseline-{{timestamp}}/capture -t {{duration}}", "stream": true, "skip_on_error": false },
+    { "label": "Extract beacon fields", "cmd": "tshark -r {{outdir}}/evil-twin-baseline-{{timestamp}}/capture.pcapng -Y 'wlan.fc.type_subtype == 8' -T fields -e wlan.bssid -e wlan.ssid -e wlan.rssi > {{outdir}}/evil-twin-baseline-{{timestamp}}/beacons.tsv", "stream": false, "skip_on_error": true },
+    { "label": "IE fingerprint", "cmd": "tshark -r {{outdir}}/evil-twin-baseline-{{timestamp}}/capture.pcapng -Y 'wlan.fc.type_subtype == 8' -T fields -e wlan_mgt.fixed.timestamp -e wlan_mgt.tag.request > {{outdir}}/evil-twin-baseline-{{timestamp}}/ie-fingerprint.txt", "stream": false, "skip_on_error": true },
+    { "label": "Signal baseline", "cmd": "grep -F '{{known-bssid}}' {{outdir}}/evil-twin-baseline-{{timestamp}}/beacons.tsv | cut -f3 | sort | uniq -c > {{outdir}}/evil-twin-baseline-{{timestamp}}/signal-baseline.txt", "stream": false, "skip_on_error": true }
+  ],
+  "outputs": [
+    { "type": "tsv", "path": "evil-twin-baseline-{{timestamp}}/beacons.tsv" },
+    { "type": "text", "path": "evil-twin-baseline-{{timestamp}}/ie-fingerprint.txt" },
+    { "type": "text", "path": "evil-twin-baseline-{{timestamp}}/signal-baseline.txt" }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "id": "nzyme-monitor",
+  "name": "Nzyme Monitor",
+  "description": "Start a Nzyme tap against expected BSSIDs and stream anomaly alerts.",
+  "category": "wifi",
+  "tools": [
+    { "bin": "nzyme", "pkg": "nzyme", "check": "nzyme --version", "optional": false }
+  ],
+  "params": [
+    { "id": "interface", "label": "Monitor-mode interface", "type": "string", "required": true },
+    { "id": "expected-bssids", "label": "Expected BSSIDs (comma-separated)", "type": "string", "required": true },
+    { "id": "alert-webhook", "label": "Alert webhook (optional)", "type": "string", "required": false, "default": "" }
+  ],
+  "steps": [
+    { "label": "Create output directory", "cmd": "mkdir -p {{outdir}}/nzyme-monitor-{{timestamp}}", "stream": false, "skip_on_error": false },
+    { "label": "Start Nzyme tap", "cmd": "nzyme --interface {{interface}} --expected-bssids {{expected-bssids}} --alert-webhook \"{{alert-webhook}}\" --tap start --stream", "stream": true, "skip_on_error": false }
+  ],
+  "outputs": [
+    { "type": "stream", "path": "stdout" }
+  ]
+}

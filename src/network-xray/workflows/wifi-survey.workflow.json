@@ -1,0 +1,24 @@
+{
+  "id": "wifi-survey",
+  "name": "Wi-Fi Site Survey",
+  "description": "Passive Kismet scan of all visible APs: BSSIDs, SSIDs, channels, signal, security, standards.",
+  "category": "wifi",
+  "tools": [
+    { "bin": "kismet", "pkg": "kismet", "check": "kismet --version", "optional": false },
+    { "bin": "tshark", "pkg": "wireshark", "check": "tshark --version", "optional": false }
+  ],
+  "params": [
+    { "id": "interface", "label": "Monitor-mode interface", "type": "string", "required": true, "hint": "e.g., wlan0mon" },
+    { "id": "duration", "label": "Capture duration (seconds)", "type": "number", "required": false, "default": 300 },
+    { "id": "channels", "label": "Channel list or 'hop'", "type": "string", "required": false, "default": "hop" }
+  ],
+  "steps": [
+    { "label": "Create output directory", "cmd": "mkdir -p {{outdir}}/wifi-survey-{{timestamp}}", "stream": false, "skip_on_error": false },
+    { "label": "Start Kismet capture", "cmd": "kismet -c {{interface}}:channels=\"{{channels}}\" --override kismetdb_log_prefix={{outdir}}/wifi-survey-{{timestamp}}/capture -t {{duration}}", "stream": true, "skip_on_error": false },
+    { "label": "Export AP summary", "cmd": "kismet_cap_linux_wifi --list-devices {{outdir}}/wifi-survey-{{timestamp}}/capture.kismet > {{outdir}}/wifi-survey-{{timestamp}}/ap-summary.json", "stream": false, "skip_on_error": false }
+  ],
+  "outputs": [
+    { "type": "kismetdb", "path": "wifi-survey-{{timestamp}}/capture.kismet" },
+    { "type": "json", "path": "wifi-survey-{{timestamp}}/ap-summary.json" }
+  ]
+}

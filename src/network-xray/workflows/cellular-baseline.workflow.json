@@ -1,0 +1,23 @@
+{
+  "id": "cellular-baseline",
+  "name": "Cellular Baseline (SCAT)",
+  "description": "SCAT diagnostic capture from a connected Samsung/Qualcomm device: serving cell, PLMN, bands, ciphers.",
+  "category": "cellular",
+  "tools": [
+    { "bin": "scat", "pkg": "scat", "check": "scat --version", "optional": false }
+  ],
+  "params": [
+    { "id": "device", "label": "Device USB path", "type": "string", "required": true, "hint": "e.g. /dev/bus/usb/001/002" },
+    { "id": "duration", "label": "Capture duration (seconds)", "type": "number", "required": false, "default": 300 }
+  ],
+  "steps": [
+    { "label": "Create output directory", "cmd": "mkdir -p {{outdir}}/cellular-baseline-{{timestamp}}", "stream": false, "skip_on_error": false },
+    { "label": "SCAT capture", "cmd": "timeout {{duration}} scat --device {{device}} --capture --output {{outdir}}/cellular-baseline-{{timestamp}}/cellular.pcapng", "stream": true, "skip_on_error": true },
+    { "label": "Decode capture", "cmd": "tshark -r {{outdir}}/cellular-baseline-{{timestamp}}/cellular.pcapng > {{outdir}}/cellular-baseline-{{timestamp}}/cellular-decode.txt", "stream": false, "skip_on_error": true },
+    { "label": "Extract serving cell", "cmd": "grep -E 'Serving|PLMN|EARFCN|Cipher' {{outdir}}/cellular-baseline-{{timestamp}}/cellular-decode.txt > {{outdir}}/cellular-baseline-{{timestamp}}/serving-cell.txt", "stream": false, "skip_on_error": true }
+  ],
+  "outputs": [
+    { "type": "pcap", "path": "cellular-baseline-{{timestamp}}/cellular.pcapng" },
+    { "type": "text", "path": "cellular-baseline-{{timestamp}}/serving-cell.txt" }
+  ]
+}

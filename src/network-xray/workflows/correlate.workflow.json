@@ -1,0 +1,19 @@
+{
+  "id": "correlate",
+  "name": "Cross-Domain Correlation",
+  "description": "Normalize prior run outputs into a common event schema, export a combined timeline, and flag high-value correlations. No network egress.",
+  "category": "correlation",
+  "tools": [],
+  "params": [
+    { "id": "evidence-dir", "label": "Evidence dir containing prior runs", "type": "string", "required": false, "default": "~/.reflexion-recover/xray-evidence" }
+  ],
+  "steps": [
+    { "label": "Create output directory", "cmd": "mkdir -p {{outdir}}/correlate-{{timestamp}}", "stream": false, "skip_on_error": false },
+    { "label": "Build combined timeline", "cmd": "recover xray correlate --evidence {{evidence-dir}} --out {{outdir}}/correlate-{{timestamp}}/timeline.jsonl", "stream": false, "skip_on_error": false },
+    { "label": "Flag correlations", "cmd": "recover xray correlate --evidence {{evidence-dir}} --correlations {{outdir}}/correlate-{{timestamp}}/correlations.json", "stream": false, "skip_on_error": false }
+  ],
+  "outputs": [
+    { "type": "jsonl", "path": "correlate-{{timestamp}}/timeline.jsonl" },
+    { "type": "json", "path": "correlate-{{timestamp}}/correlations.json" }
+  ]
+}

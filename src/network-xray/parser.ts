@@ -1,3 +1,4 @@
+import { createCipheriv } from "node:crypto";
 import { XRayEventSchema, type XRayEvent } from "./types.js";
 
 const CRED_PATTERN = /(password|passwd|pwd|token|api[_-]?key|secret)=([^\s&;"']+)/gi;
@@ -43,6 +44,50 @@ export function makeEvent(input: EventInput): XRayEvent {
     confidence: input.confidence ?? "medium",
     alternative_explanations: input.alternative_explanations ?? [],
   });
+}
+
+/** RPA candidate: first 6 bytes of AES-128-ECB(irk, prand || 0x00*8), colon-formatted.
+ *  Convention documented here: prand is zero-padded to the AES block size. */
+export function rpaCandidate(irkHex: string, prandHex: string): string {
+  const cipher = createCipheriv("aes-128-ecb", Buffer.from(irkHex, "hex"), null);
+  cipher.setAutoPadding(false);
+  const block = Buffer.concat([Buffer.from(prandHex, "hex"), Buffer.alloc(8)]);
+  const raw = cipher.update(block).subarray(0, 6);
+  const pairs: string[] = [];
+  for (let i = 0; i < raw.length; i += 2) pairs.push(raw.subarray(i, i + 2).toString("hex").padStart(2, "0"));
+  return pairs.join(":").toUpperCase();
+}
+
+export interface AdvEntry {
+  address: string;
+  prand?: string;
+  rssi?: number;
+}
+
+export interface RpaMatch {
+  address: string;
+  irk: string;
+  resolved_at_utc: string;
+}
+
+/** Resolve resolvable private addresses in advs against an IRK; entries without prand stay unresolved. */
+export function resolveRpa(irkHex: string, advs: AdvEntry[]): { resolved: RpaMatch[]; unresolved: AdvEntry[] } {
+  const resolved: RpaMatch[] = [];
+  const unresolved: AdvEntry[] = [];
+  const normalize = (a: string): string => a.replace(/:/g, "").toLowerCase();
+  for (const adv of advs) {
+    if (adv.prand === undefined) {
+      unresolved.push(adv);
+      continue;
+    }
+    const candidate = rpaCandidate(irkHex, adv.prand);
+    if (normalize(candidate) === normalize(adv.address)) {
+      resolved.push({ address: adv.address, irk: irkHex, resolved_at_utc: new Date().toISOString() });
+    } else {
+      unresolved.push(adv);
+    }
+  }
+  return { resolved, unresolved };
 }
 
 export interface KismetApEntry {

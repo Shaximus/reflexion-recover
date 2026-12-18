@@ -1,0 +1,23 @@
+{
+  "id": "full-recon",
+  "name": "Full Recon",
+  "description": "The do-everything button: wifi-survey + ble-scan + middlebox-detect + correlate in sequence.",
+  "category": "correlation",
+  "tools": [],
+  "params": [
+    { "id": "wifi-interface", "label": "Wi-Fi monitor interface", "type": "string", "required": true },
+    { "id": "ble-adapter", "label": "BLE adapter", "type": "string", "required": false, "default": "hci0" },
+    { "id": "duration", "label": "Capture duration (seconds)", "type": "number", "required": false, "default": 300 },
+    { "id": "destinations", "label": "Destinations (comma-separated)", "type": "string", "required": true }
+  ],
+  "steps": [
+    { "label": "Create output directory", "cmd": "mkdir -p {{outdir}}/full-recon-{{timestamp}}", "stream": false, "skip_on_error": false },
+    { "label": "Wi-Fi survey", "cmd": "recover xray run wifi-survey --interface={{wifi-interface}} --duration={{duration}} > {{outdir}}/full-recon-{{timestamp}}/wifi-survey.out 2>&1", "stream": false, "skip_on_error": true },
+    { "label": "BLE scan", "cmd": "recover xray run ble-scan --adapter={{ble-adapter}} --duration={{duration}} > {{outdir}}/full-recon-{{timestamp}}/ble-scan.out 2>&1", "stream": false, "skip_on_error": true },
+    { "label": "Middlebox detect", "cmd": "recover xray run middlebox-detect --destinations={{destinations}} > {{outdir}}/full-recon-{{timestamp}}/middlebox-detect.out 2>&1", "stream": false, "skip_on_error": true },
+    { "label": "Correlate", "cmd": "recover xray run correlate --evidence={{outdir}} > {{outdir}}/full-recon-{{timestamp}}/correlate.out 2>&1", "stream": false, "skip_on_error": true }
+  ],
+  "outputs": [
+    { "type": "dir", "path": "full-recon-{{timestamp}}" }
+  ]
+}

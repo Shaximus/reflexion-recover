@@ -1,0 +1,22 @@
+{
+  "id": "ble-scan",
+  "name": "BLE Advertisement Scan",
+  "description": "Passive btmon capture of BLE advertisements; extract MACs, service UUIDs, manufacturer data, RSSI.",
+  "category": "ble",
+  "tools": [
+    { "bin": "btmon", "pkg": "bluez", "check": "btmon --version", "optional": false }
+  ],
+  "params": [
+    { "id": "adapter", "label": "BLE adapter", "type": "string", "required": false, "default": "hci0" },
+    { "id": "duration", "label": "Capture duration (seconds)", "type": "number", "required": false, "default": 300 }
+  ],
+  "steps": [
+    { "label": "Create output directory", "cmd": "mkdir -p {{outdir}}/ble-scan-{{timestamp}}", "stream": false, "skip_on_error": false },
+    { "label": "Capture btmon log", "cmd": "timeout {{duration}} btmon --write {{outdir}}/ble-scan-{{timestamp}}/ble-btmon.log", "stream": true, "skip_on_error": true },
+    { "label": "Extract advertisement fields", "cmd": "grep -E 'LE Advertising Report|Address|RSSI|Name|Tx Power|Service Data|Mfg' {{outdir}}/ble-scan-{{timestamp}}/ble-btmon.log > {{outdir}}/ble-scan-{{timestamp}}/adv-fields.txt", "stream": false, "skip_on_error": true }
+  ],
+  "outputs": [
+    { "type": "text", "path": "ble-scan-{{timestamp}}/ble-btmon.log" },
+    { "type": "text", "path": "ble-scan-{{timestamp}}/adv-fields.txt" }
+  ]
+}

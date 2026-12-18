@@ -9,6 +9,7 @@ export interface RunOptions {
   evidenceRoot: string;
   onOutput?: (stepLabel: string, stream: "stdout" | "stderr", chunk: string) => void;
   spawnImpl?: (cmd: string, opts: { shell: boolean }) => ChildProcess;
+  toolCheckImpl?: (workflow: Workflow) => ToolStatus[];
 }
 
 function parseTimeout(timeout: string | undefined): number | undefined {
@@ -57,7 +58,7 @@ export async function runWorkflow(workflow: Workflow, provided: Record<string, u
   const params = resolveParams(workflow, provided);
   const outdir = createRunDir(opts.evidenceRoot, runId);
   const startedAt = new Date().toISOString();
-  const toolStatuses: ToolStatus[] = checkTools(workflow);
+  const toolStatuses: ToolStatus[] = opts.toolCheckImpl ? opts.toolCheckImpl(workflow) : checkTools(workflow);
   const missing = missingRequired(toolStatuses);
   const steps: StepResult[] = [];
   let status: RunResult["status"] = "completed";

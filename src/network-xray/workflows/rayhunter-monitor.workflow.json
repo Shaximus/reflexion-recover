@@ -1,0 +1,21 @@
+{
+  "id": "rayhunter-monitor",
+  "name": "Rayhunter LTE Monitor",
+  "description": "Drive a Rayhunter hotspot over its HTTP API: status, monitoring, PCAP export.",
+  "category": "cellular",
+  "tools": [
+    { "bin": "curl", "pkg": "curl", "check": "curl --version", "optional": false }
+  ],
+  "params": [
+    { "id": "device-ip", "label": "Rayhunter device IP", "type": "string", "required": true }
+  ],
+  "steps": [
+    { "label": "Create output directory", "cmd": "mkdir -p {{outdir}}/rayhunter-monitor-{{timestamp}}", "stream": false, "skip_on_error": false },
+    { "label": "Status before", "cmd": "curl -s http://{{device-ip}}/rayhunter/status > {{outdir}}/rayhunter-monitor-{{timestamp}}/status-before.json", "stream": false, "skip_on_error": true },
+    { "label": "Start monitoring", "cmd": "curl -s -X POST http://{{device-ip}}/rayhunter/monitor", "stream": true, "skip_on_error": true },
+    { "label": "Export PCAP", "cmd": "curl -s http://{{device-ip}}/rayhunter/export.pcap > {{outdir}}/rayhunter-monitor-{{timestamp}}/rayhunter.pcapng", "stream": false, "skip_on_error": true }
+  ],
+  "outputs": [
+    { "type": "pcap", "path": "rayhunter-monitor-{{timestamp}}/rayhunter.pcapng" }
+  ]
+}

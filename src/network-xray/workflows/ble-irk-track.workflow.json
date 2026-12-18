@@ -1,0 +1,18 @@
+{
+  "id": "ble-irk-track",
+  "name": "BLE IRK RPA Resolution",
+  "description": "Resolve resolvable private addresses in a capture against a supplied IRK (your own device's identity key).",
+  "category": "ble",
+  "tools": [],
+  "params": [
+    { "id": "irk", "label": "IRK (hex)", "type": "string", "required": true, "hint": "32 hex chars, e.g. from prior CryptAuth forensics" },
+    { "id": "pcap-file", "label": "Capture file to resolve against", "type": "string", "required": true }
+  ],
+  "steps": [
+    { "label": "Create output directory", "cmd": "mkdir -p {{outdir}}/ble-irk-track-{{timestamp}}", "stream": false, "skip_on_error": false },
+    { "label": "Resolve RPAs against IRK", "cmd": "recover xray resolve-irk --irk {{irk}} --input {{pcap-file}} > {{outdir}}/ble-irk-track-{{timestamp}}/irk-matches.json", "stream": false, "skip_on_error": false }
+  ],
+  "outputs": [
+    { "type": "json", "path": "ble-irk-track-{{timestamp}}/irk-matches.json" }
+  ]
+}

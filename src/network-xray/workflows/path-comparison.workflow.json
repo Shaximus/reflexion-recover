@@ -1,0 +1,25 @@
+{
+  "id": "path-comparison",
+  "name": "A/B Path Comparison",
+  "description": "Run the measurement battery through two uplinks and diff the paths. Route switching itself needs root; steps here measure only.",
+  "category": "middlebox",
+  "tools": [
+    { "bin": "traceroute", "pkg": "traceroute", "check": "traceroute --version", "optional": false }
+  ],
+  "params": [
+    { "id": "interface-a", "label": "Uplink A label", "type": "string", "required": true },
+    { "id": "interface-b", "label": "Uplink B label", "type": "string", "required": true },
+    { "id": "destinations", "label": "Destinations (comma-separated)", "type": "string", "required": true }
+  ],
+  "steps": [
+    { "label": "Create output directory", "cmd": "mkdir -p {{outdir}}/path-comparison-{{timestamp}}", "stream": false, "skip_on_error": false },
+    { "label": "Battery through A (requires root: switch route in a terminal first)", "cmd": "for d in $(printf '%s' '{{destinations}}' | tr ',' ' '); do echo \"=== {{interface-a}} $d\"; traceroute -m 12 -w 2 \"$d\"; done > {{outdir}}/path-comparison-{{timestamp}}/path-a.txt", "stream": false, "skip_on_error": true },
+    { "label": "Battery through B (requires root: switch route in a terminal first)", "cmd": "for d in $(printf '%s' '{{destinations}}' | tr ',' ' '); do echo \"=== {{interface-b}} $d\"; traceroute -m 12 -w 2 \"$d\"; done > {{outdir}}/path-comparison-{{timestamp}}/path-b.txt", "stream": false, "skip_on_error": true },
+    { "label": "Diff paths", "cmd": "diff -u {{outdir}}/path-comparison-{{timestamp}}/path-a.txt {{outdir}}/path-comparison-{{timestamp}}/path-b.txt > {{outdir}}/path-comparison-{{timestamp}}/path-diff.txt || true", "stream": false, "skip_on_error": false }
+  ],
+  "outputs": [
+    { "type": "text", "path": "path-comparison-{{timestamp}}/path-a.txt" },
+    { "type": "text", "path": "path-comparison-{{timestamp}}/path-b.txt" },
+    { "type": "text", "path": "path-comparison-{{timestamp}}/path-diff.txt" }
+  ]
+}
