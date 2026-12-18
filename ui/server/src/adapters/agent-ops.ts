@@ -21,12 +21,12 @@ const shellExec: Executor = {
   }),
 };
 
-export async function buildAgentOpsDeps(allowLocal: boolean): Promise<AgentOpsDeps> {
+export async function buildAgentOpsDeps(allowLocal: boolean, uiToken?: string | null): Promise<AgentOpsDeps> {
   mkdirSync(join(homedir(), ".reflexion-recover"), { recursive: true });
   const store = openStore(join(homedir(), ".reflexion-recover", "agent-ops.db"));
   seedRoster(store);
   const bus = createFeedBus({ store, client: await tryDragonfly() });
-  return { store, bus, executor: shellExec, token: process.env.AGENT_OPS_TOKEN ?? "dev-token", allowLocal };
+  return { store, bus, executor: shellExec, token: process.env.AGENT_OPS_TOKEN ?? uiToken ?? "dev-token", allowLocal };
 }
 
 interface AnyRedisClient {
@@ -48,8 +48,8 @@ function wrapRedis(c: AnyRedisClient): RedisLike {
   return {
     xAdd: (key, id, fields) => c.xAdd(key, id, fields) as Promise<unknown>,
     xRead: async (keys) => {
-      const key = Object.keys(keys)[0];
-      const id = keys[key];
+      const key = Object.keys(keys)[0] ?? "";
+      const id = keys[key] ?? "0";
       const raw = (await c.xRead({ [key]: id } as never)) as { name: string; messages: { id: string; message: Record<string, string> }[] }[] | null;
       const out: Record<string, [string, Record<string, string>][]> = {};
       if (Array.isArray(raw)) {

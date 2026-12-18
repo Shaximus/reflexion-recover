@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { z } from "zod";
 import type { Store } from "../../../../src/agent-ops/store.js";
 import type { FeedBus } from "../../../../src/agent-ops/feedbus.js";
@@ -26,7 +26,7 @@ const reportSchema = z.object({
 export function agentOpsRoutes(deps: AgentOpsDeps): Hono {
   const app = new Hono();
   // Mutating endpoints require the bridge token (header or ?token= for EventSource-style clients).
-  const requireToken = (c: { req: { header(name: string): string | undefined; query(name: string): string | undefined } }): Response | null => {
+  const requireToken = (c: Context): Response | null => {
     if (deps.allowLocal) return null;
     const auth = c.req.header("authorization") ?? "";
     const query = c.req.query("token");

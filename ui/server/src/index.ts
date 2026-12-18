@@ -42,7 +42,7 @@ svc.register(brainCrackRunner);
 svc.register(keyForensicsRunner);
 svc.register(artifactsRunner);
 svc.register(forensicsRunner);
-const agentOps = await buildAgentOpsDeps(isLoopback(cfg.host) && !cfg.token);
+const agentOps = await buildAgentOpsDeps(isLoopback(cfg.host) && !cfg.token, cfg.token ?? null);
 const app = createApp(cfg, { jobsService: svc, broadcaster, vault, agentOps });
 
 const termMgr = createTerminalManager({ store: agentOps.store, adapterFactory: (shell, cols, rows) => nodePtyAdapter.spawn(shell, cols, rows) });

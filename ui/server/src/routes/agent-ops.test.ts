@@ -44,7 +44,7 @@ describe("agent-ops routes", () => {
     expect(body.events.map((e) => e.line)).toEqual(["a"]);
   });
   it("resume 404s when slot has no resumable run", async () => {
-    const res = await app.request("/api/agent-ops/slots/slot-plan/resume", { method: "POST" });
+    const res = await app.request("/api/agent-ops/slots/slot-plan/resume", { method: "POST", headers: { authorization: "Bearer tok" } });
     expect(res.status).toBe(404);
   });
   it("summary returns last run and its recent events", async () => {
