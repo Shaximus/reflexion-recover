@@ -2,9 +2,9 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openStore } from "../../../src/agent-ops/store.js";
-import { createFeedBus } from "../../../src/agent-ops/feedbus.js";
-import { seedRoster } from "../../../src/agent-ops/roster.js";
+import { openStore } from "../../../../src/agent-ops/store.js";
+import { createFeedBus } from "../../../../src/agent-ops/feedbus.js";
+import { seedRoster } from "../../../../src/agent-ops/roster.js";
 import { agentOpsRoutes, type AgentOpsDeps } from "./agent-ops.js";
 
 const okExec = { runStep: async () => ({ code: 0, out: "ok\n", err: "" }) };

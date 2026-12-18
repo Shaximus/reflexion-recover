@@ -1,11 +1,11 @@
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { openStore } from "../../../src/agent-ops/store.js";
-import { createFeedBus } from "../../../src/agent-ops/feedbus.js";
-import { seedRoster } from "../../../src/agent-ops/roster.js";
+import { openStore } from "../../../../src/agent-ops/store.js";
+import { createFeedBus } from "../../../../src/agent-ops/feedbus.js";
+import { seedRoster } from "../../../../src/agent-ops/roster.js";
 import type { AgentOpsDeps } from "../routes/agent-ops.js";
-import type { Executor } from "../../../src/agent-ops/dispatcher.js";
+import type { Executor } from "../../../../src/agent-ops/dispatcher.js";
 
 const shellExec: Executor = {
   runStep: (cmd, timeoutS) => new Promise((resolve) => {

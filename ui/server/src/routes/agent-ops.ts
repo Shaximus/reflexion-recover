@@ -1,11 +1,11 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import type { Store } from "../../../src/agent-ops/store.js";
-import type { FeedBus } from "../../../src/agent-ops/feedbus.js";
-import type { Executor } from "../../../src/agent-ops/dispatcher.js";
-import { dispatch, resume } from "../../../src/agent-ops/dispatcher.js";
-import { ingestReport } from "../../../src/agent-ops/bridge.js";
-import { runChannel } from "../../../src/agent-ops/feedbus.js";
+import type { Store } from "../../../../src/agent-ops/store.js";
+import type { FeedBus } from "../../../../src/agent-ops/feedbus.js";
+import type { Executor } from "../../../../src/agent-ops/dispatcher.js";
+import { dispatch, resume } from "../../../../src/agent-ops/dispatcher.js";
+import { ingestReport } from "../../../../src/agent-ops/bridge.js";
+import { runChannel } from "../../../../src/agent-ops/feedbus.js";
 import { encodeSse } from "../jobs/broadcaster.js";
 
 export interface AgentOpsDeps { store: Store; bus: FeedBus; executor: Executor; token: string; }
@@ -53,13 +53,12 @@ export function agentOpsRoutes(deps: AgentOpsDeps): Hono {
       start(controller) {
         const enc = new TextEncoder();
         let closed = false;
-        let cancel: (() => void) | undefined;
         let cancelled = false;
         const unsub = deps.bus.subscribe(runChannel(c.req.param("id")), (e) => {
           if (closed) return;
           controller.enqueue(enc.encode(encodeSse({ event: "feed", data: e })));
         });
-        unsub.then((un) => { cancel = un; if (cancelled) un(); });
+        unsub.then((un) => { if (cancelled) un(); });
         c.req.raw.signal.addEventListener("abort", () => {
           cancelled = true;
           unsub.then((un) => un());

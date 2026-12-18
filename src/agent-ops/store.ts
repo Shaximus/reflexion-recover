@@ -43,7 +43,7 @@ export function openStore(path: string): Store {
     insertSlot: (s) => db.prepare("INSERT OR IGNORE INTO slots (id,name,role,kind,created_at) VALUES (?,?,?,?,?)").run(s.id, s.name, s.role, s.kind, s.created_at),
     listSlots: () => db.prepare("SELECT id,name,role,kind,created_at FROM slots ORDER BY created_at").all() as Slot[],
     insertTask: (t) => db.prepare("INSERT INTO tasks (id,slot_id,name,definition,created_at,updated_at) VALUES (?,?,?,?,?,?)").run(t.id, t.slot_id, t.name, JSON.stringify(t.definition), t.created_at, t.updated_at),
-    listTasks: (slotId) => (slotId ? db.prepare("SELECT id,slot_id,name,definition,created_at,updated_at FROM tasks WHERE slot_id=?").all(slotId) : db.prepare("SELECT id,slot_id,name,definition,created_at,updated_at FROM tasks").all()).map((r: Omit<Task, "definition"> & { definition: string }) => ({ ...r, definition: JSON.parse(r.definition) as Task["definition"] })) as Task[],
+    listTasks: (slotId) => ((slotId ? db.prepare("SELECT id,slot_id,name,definition,created_at,updated_at FROM tasks WHERE slot_id=?").all(slotId) : db.prepare("SELECT id,slot_id,name,definition,created_at,updated_at FROM tasks").all()) as (Omit<Task, "definition"> & { definition: string })[]).map((r) => ({ ...r, definition: JSON.parse(r.definition) as Task["definition"] })) as Task[],
     insertRun: (r) => db.prepare("INSERT INTO runs (id,slot_id,task_id,kind,status,started_at,ended_at,resume_of,label,params) VALUES (?,?,?,?,?,?,?,?,?,?)").run(r.id, r.slot_id, r.task_id, r.kind, r.status, r.started_at, r.ended_at, r.resume_of, r.label, r.params ? JSON.stringify(r.params) : null),
     getRun: (id) => rowToRun(db.prepare(`SELECT ${runCols} FROM runs WHERE id=?`).get(id) as RunRow | undefined),
     updateRun: (id, patch) => {
