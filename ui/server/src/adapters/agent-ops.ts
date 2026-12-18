@@ -36,7 +36,7 @@ interface AnyRedisClient {
   on(ev: string, cb: (...a: unknown[]) => void): unknown;
   xAdd(key: string, id: string, fields: Record<string, string>): Promise<unknown>;
   xRead(keys: Record<string, string>): Promise<unknown>;
-  xTrim(key: string, opts: { MAXLEN?: number }): Promise<unknown>;
+  xTrim(key: string, strategy: "MAXLEN" | "MINID", threshold: number): Promise<unknown>;
   publish(channel: string, message: string): Promise<unknown>;
   pSubscribe(pattern: string, cb: (ch: string, msg: string) => void): Promise<unknown>;
 }
