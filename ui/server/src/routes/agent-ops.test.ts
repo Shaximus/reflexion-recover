@@ -37,4 +37,11 @@ describe("agent-ops routes", () => {
     const res = await app.request("/api/agent-ops/slots/slot-plan/resume", { method: "POST" });
     expect(res.status).toBe(404);
   });
+  it("summary returns last run and its recent events", async () => {
+    await app.request("/api/agent-ops/report", { method: "POST", headers: { authorization: "Bearer tok" }, body: JSON.stringify({ slot_id: "slot-coder", run_label: "S", source_agent: "x", stream: "stdout", lines: ["one"] }) });
+    const res = await app.request("/api/agent-ops/slots/slot-coder/summary");
+    const body = await res.json() as { lastRun: { id: string } | null; lastEvents: { line: string }[] };
+    expect(body.lastRun).not.toBeNull();
+    expect(body.lastEvents.map((e) => e.line)).toEqual(["one"]);
+  });
 });

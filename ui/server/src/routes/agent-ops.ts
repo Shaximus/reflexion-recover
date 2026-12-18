@@ -48,6 +48,14 @@ export function agentOpsRoutes(deps: AgentOpsDeps): Hono {
     }
   });
   app.get("/api/agent-ops/runs/:id/feed", async (c) => c.json({ events: await deps.bus.replay(c.req.param("id"), Number(c.req.query("after") ?? "0")) }));
+  app.get("/api/agent-ops/slots/:id/summary", (c) => {
+    const slotId = c.req.param("id");
+    const slot = deps.store.listSlots().find((s) => s.id === slotId);
+    if (slot === undefined) return c.json({ error: { code: "not-found", message: "unknown slot" } }, 404);
+    const lastRun = deps.store.lastRunForSlot(slotId) ?? null;
+    const lastEvents = lastRun === null ? [] : deps.store.replayEvents(lastRun.id, 0).slice(-5);
+    return c.json({ slot, lastRun, lastEvents, degraded: deps.bus.degraded() });
+  });
   app.get("/api/agent-ops/runs/:id/events", (c) => {
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {

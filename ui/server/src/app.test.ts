@@ -63,6 +63,7 @@ describe("GET /api/commands", () => {
       { id: "report", mode: "sync", endpoint: "/api/sync/report" },
       { id: "solana", mode: "sync", endpoint: "/api/sync/solana" },
       { id: "path-scan", mode: "sync", endpoint: "/api/sync/path-scan" },
+      { id: "agent-ops", mode: "sync", endpoint: "/api/agent-ops/slots" },
     ]);
     expect(body.commands.every((cmd) => cmd.label.length > 0)).toBe(true);
   });
@@ -72,11 +73,11 @@ describe("GET /api/commands", () => {
     const app = createApp(cfg, deps);
     const res = await app.request("/api/commands");
     const body = (await res.json()) as { commands: { id: string; mode: string }[] };
-    expect(body.commands.map((cmd) => cmd.id)).toEqual(["intake", "identify", "decrypt", "report", "solana", "path-scan"]);
+    expect(body.commands.map((cmd) => cmd.id)).toEqual(["intake", "identify", "decrypt", "report", "solana", "path-scan", "agent-ops"]);
     expect(body.commands.every((cmd) => cmd.mode === "sync")).toBe(true);
   });
 
-  it("serves the full fourteen-entry manifest once every job runner is registered", async () => {
+  it("serves the full fifteen-entry manifest once every job runner is registered", async () => {
     const { cfg, svc, deps } = compose();
     for (const capability of ["seed-recover", "crack", "wipe", "passphrase-crack", "brain-crack", "key-forensics", "artifacts", "forensics"]) {
       svc.register({
@@ -107,6 +108,7 @@ describe("GET /api/commands", () => {
       { id: "artifacts", label: "Artifacts Scan", mode: "job", endpoint: "/api/jobs" },
       { id: "forensics", label: "Forensics Carve", mode: "job", endpoint: "/api/jobs" },
       { id: "path-scan", label: "Path Scan", mode: "sync", endpoint: "/api/sync/path-scan" },
+      { id: "agent-ops", label: "Agent Ops", mode: "sync", endpoint: "/api/agent-ops/slots" },
     ]);
   });
 });

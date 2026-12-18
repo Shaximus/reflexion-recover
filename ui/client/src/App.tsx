@@ -17,6 +17,7 @@ import { ForensicsPage } from "./pages/ForensicsPage";
 import { DecryptPage } from "./pages/DecryptPage";
 import { ReportPage } from "./pages/ReportPage";
 import { WipePage } from "./pages/WipePage";
+import { AgentOpsPage } from "./pages/AgentOpsPage";
 
 /**
  * App shell: manifest-driven sidebar (Dashboard | Jobs | one entry per
@@ -91,6 +92,8 @@ export default function App() {
         return <ReportPage />;
       case "wipe":
         return <WipePage />;
+      case "agent-ops":
+        return <AgentOpsPage />;
       default:
         return null;
     }
