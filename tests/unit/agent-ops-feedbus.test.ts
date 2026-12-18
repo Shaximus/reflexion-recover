@@ -52,10 +52,11 @@ describe("feedbus", () => {
     await bus.subscribe(`feed:slot:s1`, (e) => got.push(e));
     await bus.publish("r1", "s1", [ev("r1", 1, "x")]);
     expect(got.map((e) => e.line)).toEqual(["x"]);
-    const n = await bus.drain("r1");
-    expect(n).toBe(1);
+    // auto-drain on publish: archive already holds the row, live stream emptied
     expect(store.replayEvents("r1", 0).map((e) => e.line)).toEqual(["x"]);
     expect((fake.streams.get(streamKey("r1")) ?? []).length).toBe(0);
+    const n = await bus.drain("r1");
+    expect(n).toBe(0);
   });
   it("live replay merges stream + archive deduped by seq", async () => {
     const fake = new FakeRedis();

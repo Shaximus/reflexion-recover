@@ -31,13 +31,16 @@ export function createFeedBus(opts: { store: Store; client?: RedisLike | null; f
   const archive = async (events: FeedEvent[]) => { const first = events[0]; if (first !== undefined) opts.store.appendEvents(first.run_id, events); };
   return {
     degraded,
-    publish: async (runId, slotId, events) => {
+    async publish(runId: string, slotId: string, events: FeedEvent[]): Promise<void> {
       if (degraded()) { await archive(events); return; }
       for (const e of events) {
         await client!.xAdd(streamKey(runId), `${e.seq}`, { payload: encode(e) });
         await client!.publish(slotChannel(slotId), encode(e));
         await client!.publish(runChannel(runId), encode(e));
       }
+      // Auto-drain: the SQLite archive stays current for every published batch,
+      // so feed history survives a Dragonfly loss for dispatch AND bridge runs.
+      await this.drain(runId);
     },
     subscribe: async (channel, cb) => {
       if (degraded()) return () => {};
