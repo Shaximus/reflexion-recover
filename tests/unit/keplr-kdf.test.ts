@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { KeplrPlugin } from "../../src/plugins/keplr/plugin.js";
@@ -35,7 +35,8 @@ function loadAnswers(): {
 }
 
 describe("Keplr KDF / plugin", () => {
-  describe("real oracle (/home/shax/Desktop/keplr_carved)", () => {
+  // Skip when the carved oracle fixture is absent (environment-dependent, not a regression).
+  describe.skipIf(!existsSync(ORACLE_PATH))("real oracle (/home/shax/Desktop/keplr_carved)", () => {
     it("verifies the correct password -> found:true", () => {
       const params = parseFrom({ kind: "path", path: ORACLE_PATH });
       expect(params.walletType).toBe("keplr");
