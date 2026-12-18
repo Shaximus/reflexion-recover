@@ -1,4 +1,8 @@
-import { serve } from "@hono/node-server";
+import http from "node:http";
+import { randomUUID } from "node:crypto";
+import { createServerAdapter } from "@hono/node-server";
+import { WebSocketServer } from "ws";
+import { createTerminalManager, nodePtyAdapter } from "../../../src/agent-ops/terminal.js";
 import { isLoopback } from "./auth.js";
 import { loadConfig } from "./config.js";
 import { createApp } from "./app.js";
@@ -39,8 +43,36 @@ svc.register(brainCrackRunner);
 svc.register(keyForensicsRunner);
 svc.register(artifactsRunner);
 svc.register(forensicsRunner);
-const app = createApp(cfg, { jobsService: svc, broadcaster, vault, agentOps: buildAgentOpsDeps() });
+const agentOps = buildAgentOpsDeps();
+const app = createApp(cfg, { jobsService: svc, broadcaster, vault, agentOps });
 
-serve({ fetch: app.fetch, port: cfg.port, hostname: cfg.host }, (info) => {
-  console.log(`reflexion-recover UI server on http://${info.address}:${info.port} (session: ${cfg.sessionDir})`);
+const termMgr = createTerminalManager({ store: agentOps.store, adapterFactory: (shell, cols, rows) => nodePtyAdapter.spawn(shell, cols, rows) });
+const wss = new WebSocketServer({ noServer: true });
+const server = http.createServer(createServerAdapter(app.fetch));
+server.on("upgrade", (req, socket, head) => {
+  const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+  if (!url.pathname.startsWith("/ws/terminal")) return;
+  wss.handleUpgrade(req, socket, head, (ws) => {
+    const sessionId = url.searchParams.get("session") ?? randomUUID();
+    let handle: ReturnType<typeof termMgr.open>;
+    try {
+      handle = termMgr.open(sessionId, 80, 24);
+    } catch (err) {
+      ws.send(JSON.stringify({ type: "error", message: err instanceof Error ? err.message : String(err) }));
+      ws.close();
+      return;
+    }
+    handle.attach({ send: (d) => { if (ws.readyState === 1) ws.send(JSON.stringify({ type: "output", data: d })); } });
+    ws.on("message", (raw) => {
+      try {
+        const msg = JSON.parse(raw.toString()) as { type?: string; data?: string; cols?: number; rows?: number };
+        if (msg.type === "input" && typeof msg.data === "string") handle.input(msg.data);
+        else if (msg.type === "resize" && typeof msg.cols === "number" && typeof msg.rows === "number") handle.resize(msg.cols, msg.rows);
+      } catch { /* malformed frame: ignore */ }
+    });
+    ws.on("close", () => handle.detachAll());
+  });
+});
+server.listen(cfg.port, cfg.host, () => {
+  console.log(`reflexion-recover UI server on http://${cfg.host}:${cfg.port} (session: ${cfg.sessionDir})`);
 });
