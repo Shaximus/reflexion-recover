@@ -8,8 +8,9 @@ export interface Executor { runStep(cmd: string, timeoutS: number): Promise<Step
 
 export function interpolate(cmd: string, params: Record<string, string>): string {
   return cmd.replace(/\{\{(\w+)\}\}/g, (_m, name: string) => {
-    if (!(name in params)) throw new Error(`missing param: ${name}`);
-    return params[name];
+    const value = params[name];
+    if (value === undefined) throw new Error(`missing param: ${name}`);
+    return value;
   });
 }
 

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { FeedEvent, FeedStream, Run } from "./types.js";
+import type { FeedEvent, FeedStream } from "./types.js";
 import type { Store } from "./store.js";
 import type { FeedBus } from "./feedbus.js";
 
@@ -14,10 +14,12 @@ export async function ingestReport(store: Store, bus: FeedBus, report: BridgeRep
   let appended = 0;
   let skipped = 0;
   for (let i = 0; i < report.lines.length; i++) {
+    const line = report.lines[i];
+    if (line === undefined) continue;
     const eventId = report.event_ids?.[i] ?? null;
     if (eventId !== null && store.hasEventId(run.id, eventId)) { skipped++; continue; }
     const meta = { ...(report.meta ?? {}), source_agent: report.source_agent, ...(eventId !== null ? { event_id: eventId } : {}) };
-    const ev: FeedEvent = { run_id: run.id, seq: store.nextSeq(run.id), utc: new Date().toISOString(), source: report.source_agent, stream: report.stream, line: report.lines[i], meta };
+    const ev: FeedEvent = { run_id: run.id, seq: store.nextSeq(run.id), utc: new Date().toISOString(), source: report.source_agent, stream: report.stream, line, meta };
     store.appendEvents(run.id, [ev]);
     await bus.publish(run.id, report.slot_id, [ev]);
     appended++;

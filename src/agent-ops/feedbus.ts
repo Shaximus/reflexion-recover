@@ -28,7 +28,7 @@ const decode = (s: string): FeedEvent => JSON.parse(s);
 export function createFeedBus(opts: { store: Store; client?: RedisLike | null; flushMs?: number; batch?: number }): FeedBus {
   const client = opts.client ?? null;
   const degraded = () => client === null;
-  const archive = async (events: FeedEvent[]) => { if (events.length) opts.store.appendEvents(events[0].run_id, events); };
+  const archive = async (events: FeedEvent[]) => { const first = events[0]; if (first !== undefined) opts.store.appendEvents(first.run_id, events); };
   return {
     degraded,
     publish: async (runId, slotId, events) => {
@@ -65,7 +65,8 @@ export function createFeedBus(opts: { store: Store; client?: RedisLike | null; f
       if (degraded()) return 0;
       const raw = (await client!.xRead({ [streamKey(runId)]: "0" })) as Record<string, [string, Record<string, string>][]> | undefined;
       const entries = raw?.[streamKey(runId)] ?? [];
-      const evs = entries.map(([, fields]) => decode(fields.payload));
+      const evs: FeedEvent[] = [];
+      for (const [, fields] of entries) { const payload = fields.payload; if (payload !== undefined) evs.push(decode(payload)); }
       if (evs.length) await archive(evs);
       // drain moves the feed from live to archive: empty the stream once archived.
       await client!.xTrim(streamKey(runId), { MAXLEN: 0 });
