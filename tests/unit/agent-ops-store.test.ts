@@ -6,7 +6,11 @@ import { openStore } from "../../src/agent-ops/store.js";
 import type { FeedEvent, Run } from "../../src/agent-ops/types.js";
 
 let store: ReturnType<typeof openStore>;
-beforeEach(() => { store = openStore(join(mkdtempSync(join(tmpdir(), "ao-")), "t.db")); });
+beforeEach(() => {
+  store = openStore(join(mkdtempSync(join(tmpdir(), "ao-")), "t.db"));
+  store.insertSlot({ id: "s1", name: "s1", role: "test", kind: "operator", created_at: "t" });
+  store.insertSlot({ id: "s2", name: "s2", role: "test", kind: "operator", created_at: "t" });
+});
 
 const run = (id: string): Run => ({ id, slot_id: "s1", task_id: null, kind: "bridge", status: "running", started_at: "t0", ended_at: null, resume_of: null, label: "L1", params: null });
 const ev = (runId: string, seq: number, line: string): FeedEvent => ({ run_id: runId, seq, utc: "t", source: "agent", stream: "stdout", line, meta: { event_id: `e${seq}` } });

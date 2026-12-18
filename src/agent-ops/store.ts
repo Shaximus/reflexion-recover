@@ -27,6 +27,7 @@ type RunRow = Omit<Run, "params"> & { params: string | null };
 export function openStore(path: string): Store {
   const db = new Database(path);
   db.pragma("journal_mode = WAL");
+  db.pragma("foreign_keys = ON");
   db.exec(`
     CREATE TABLE IF NOT EXISTS slots (id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'roster', created_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, slot_id TEXT NOT NULL REFERENCES slots(id), name TEXT NOT NULL, definition JSON NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
