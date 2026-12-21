@@ -16,7 +16,7 @@ const ORACLE = "fortune balcony kiss bottom dream obey repair legal actress hurd
 const ORACLE_COSMOS = "cosmos1nptjyl3hlhnkm786cm98q5rcgje9c7xmjmd456";
 
 function compose() {
-  const cfg = loadConfig({ sessionDir: mkdtempSync(join(tmpdir(), "ui-adapt-")) });
+  const cfg = loadConfig({ token: null, sessionDir: mkdtempSync(join(tmpdir(), "ui-adapt-")) });
   const registry = new JobRegistry(cfg.sessionDir);
   const broadcaster = new SseBroadcaster();
   const vault = new SecretVault();

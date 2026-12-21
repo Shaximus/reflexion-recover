@@ -7,7 +7,7 @@
     { "bin": "btmon", "pkg": "bluez", "check": "btmon --version", "optional": false }
   ],
   "params": [
-    { "id": "adapter", "label": "BLE adapter", "type": "string", "required": false, "default": "hci0" },
+    { "id": "adapter", "label": "BLE adapter", "type": "string", "required": false, "default": "hci0", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,31}$" },
     { "id": "duration", "label": "Capture duration (seconds)", "type": "number", "required": false, "default": 300 }
   ],
   "steps": [

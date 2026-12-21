@@ -1,8 +1,9 @@
 import { timingSafeEqual } from "node:crypto";
 import type { MiddlewareHandler } from "hono";
+import { logDenied } from "./guard.js";
 import type { UiConfig } from "./types.js";
 
-/** Hosts treated as loopback — never gated, even when a token is configured. */
+/** Hosts that bind only to this machine. (Loopback is NOT trusted for auth: a web page in your browser reaches it too.) */
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
 
 export function isLoopback(host: string): boolean {
@@ -23,29 +24,40 @@ function bearerToken(header: string | undefined): string | null {
 }
 
 /**
- * Token auth for non-loopback exposure (M4 T2). Active only when cfg.host is
- * NON-loopback AND cfg.token is set; returns null (→ no middleware mounted,
- * byte-identical loopback behavior) otherwise. Gates ONLY /api/* (except
- * /api/health): `Authorization: Bearer <token>` or `?token=<token>` must
- * match (constant-time); anything else → 401 {error:{code:"unauthorized"}}.
- * The ?token= form exists because EventSource (SSE) cannot set request
- * headers.
+ * Token auth, always on. Every /api/* route except /api/health needs
+ * `Authorization: Bearer <token>` or `?token=<token>` (constant-time compare);
+ * anything else -> 401 {error:{code:"unauthorized"}}. There is no loopback or
+ * tokenless exemption: a loopback bind is reachable by any web page the
+ * operator's browser loads, so "local" is not an identity. The ?token= form
+ * exists because EventSource (SSE) cannot set request headers.
+ *
+ * The one switch-off is `cfg.token === null`, which only code can set
+ * (tests, embedding); the server entry refuses it. A config with no token at
+ * all is a programming error and throws instead of silently serving open.
+ *
+ * `cfg.bridgeToken` (env AGENT_OPS_TOKEN) is additionally accepted on
+ * /api/agent-ops/* so bridge clients need not hold the UI token.
  *
  * The static SPA shell ("/" and "/assets/*") stays ungated on purpose: the
- * bundle is not secret, and gating it would 401 the very client that renders
- * TokenGate, leaving operators with raw JSON at "/" and a blank page after
- * ?token= (the HTML would load but its /assets/* script requests would 401).
- * Ungated static makes TokenGate the coherent entry path: the UI loads and
- * prompts for the token when API calls 401.
+ * bundle is not secret and TokenGate needs it to render. On a loopback bind
+ * the server hands the shell the token itself (see app.ts).
  */
 export function authMiddleware(cfg: UiConfig): MiddlewareHandler | null {
-  if (isLoopback(cfg.host) || !cfg.token) return null;
+  if (cfg.token === null) return null;
+  if (cfg.token === undefined || cfg.token === "") {
+    throw new Error("UiConfig.token must be set (loadConfig does this); pass token: null to disable auth explicitly");
+  }
   const expected = cfg.token;
+  const bridge = cfg.bridgeToken !== undefined && cfg.bridgeToken !== "" ? cfg.bridgeToken : null;
   return async (c, next) => {
     const path = c.req.path;
     if (path.startsWith("/api/") && path !== "/api/health") {
       const provided: string | null = bearerToken(c.req.header("authorization")) ?? c.req.query("token") ?? null;
-      if (provided === null || !tokenMatches(expected, provided)) {
+      const ok =
+        provided !== null &&
+        (tokenMatches(expected, provided) || (bridge !== null && path.startsWith("/api/agent-ops/") && tokenMatches(bridge, provided)));
+      if (!ok) {
+        logDenied("unauthorized", c.req.method, path);
         return c.json({ error: { code: "unauthorized", message: "missing or invalid token" } }, 401);
       }
     }

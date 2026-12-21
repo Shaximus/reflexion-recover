@@ -7,8 +7,10 @@ import { dispatch, resume } from "../../../../src/agent-ops/dispatcher.js";
 import { ingestReport } from "../../../../src/agent-ops/bridge.js";
 import { runChannel } from "../../../../src/agent-ops/feedbus.js";
 import { encodeSse } from "../jobs/broadcaster.js";
+import { tokenMatches } from "../auth.js";
 
-export interface AgentOpsDeps { store: Store; bus: FeedBus; executor: Executor; token: string; allowLocal: boolean; }
+/** token: the UI token; bridgeToken: optional second token for bridge clients. There is no unauthenticated mode. */
+export interface AgentOpsDeps { store: Store; bus: FeedBus; executor: Executor; token: string; bridgeToken?: string; }
 
 const runSchema = z.object({
   task: z.object({ steps: z.array(z.object({ label: z.string(), cmd: z.string(), timeout_s: z.number().optional() })) }),
@@ -25,12 +27,13 @@ const reportSchema = z.object({
 
 export function agentOpsRoutes(deps: AgentOpsDeps): Hono {
   const app = new Hono();
-  // Mutating endpoints require the bridge token (header or ?token= for EventSource-style clients).
+  // Mutating endpoints require a token (header, or ?token= for EventSource-style clients). These
+  // routes run caller-supplied shell commands, so there is deliberately no "loopback is fine" bypass.
+  const accepted = [deps.token, deps.bridgeToken].filter((t): t is string => typeof t === "string" && t !== "");
   const requireToken = (c: Context): Response | null => {
-    if (deps.allowLocal) return null;
-    const auth = c.req.header("authorization") ?? "";
-    const query = c.req.query("token");
-    if (auth === `Bearer ${deps.token}` || query === deps.token) return null;
+    const m = /^Bearer (.+)$/.exec(c.req.header("authorization") ?? "");
+    const given = m?.[1] ?? c.req.query("token") ?? "";
+    if (given !== "" && accepted.some((t) => tokenMatches(t, given))) return null;
     return c.json({ error: { code: "unauthorized", message: "bad bridge token" } }, 401);
   };
   app.get("/api/agent-ops/slots", (c) => c.json({ slots: deps.store.listSlots(), busDegraded: deps.bus.degraded() }));

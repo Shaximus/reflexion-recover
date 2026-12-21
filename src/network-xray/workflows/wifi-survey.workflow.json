@@ -8,13 +8,13 @@
     { "bin": "tshark", "pkg": "wireshark", "check": "tshark --version", "optional": false }
   ],
   "params": [
-    { "id": "interface", "label": "Monitor-mode interface", "type": "string", "required": true, "hint": "e.g., wlan0mon" },
+    { "id": "interface", "label": "Monitor-mode interface", "type": "string", "required": true, "hint": "e.g., wlan0mon", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,31}$" },
     { "id": "duration", "label": "Capture duration (seconds)", "type": "number", "required": false, "default": 300 },
-    { "id": "channels", "label": "Channel list or 'hop'", "type": "string", "required": false, "default": "hop" }
+    { "id": "channels", "label": "Channel list or 'hop'", "type": "string", "required": false, "default": "hop", "pattern": "^[A-Za-z0-9][A-Za-z0-9,+._-]{0,63}$" }
   ],
   "steps": [
     { "label": "Create output directory", "cmd": "mkdir -p {{outdir}}/wifi-survey-{{timestamp}}", "stream": false, "skip_on_error": false },
-    { "label": "Start Kismet capture", "cmd": "kismet -c {{interface}}:channels=\"{{channels}}\" --override kismetdb_log_prefix={{outdir}}/wifi-survey-{{timestamp}}/capture -t {{duration}}", "stream": true, "skip_on_error": false },
+    { "label": "Start Kismet capture", "cmd": "kismet -c {{interface}}:channels={{channels}} --override kismetdb_log_prefix={{outdir}}/wifi-survey-{{timestamp}}/capture -t {{duration}}", "stream": true, "skip_on_error": false },
     { "label": "Export AP summary", "cmd": "kismet_cap_linux_wifi --list-devices {{outdir}}/wifi-survey-{{timestamp}}/capture.kismet > {{outdir}}/wifi-survey-{{timestamp}}/ap-summary.json", "stream": false, "skip_on_error": false }
   ],
   "outputs": [

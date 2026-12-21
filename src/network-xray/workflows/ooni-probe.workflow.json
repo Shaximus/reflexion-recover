@@ -7,11 +7,11 @@
     { "bin": "ooniprobe", "pkg": "ooniprobe", "check": "ooniprobe --version", "optional": false }
   ],
   "params": [
-    { "id": "urls", "label": "URLs (comma-separated)", "type": "string", "required": true }
+    { "id": "urls", "label": "URLs (comma-separated)", "type": "string", "required": true, "pattern": "^[A-Za-z0-9][A-Za-z0-9._~:/?#@!$&()*+;=%-]*(,[A-Za-z0-9][A-Za-z0-9._~:/?#@!$&()*+;=%-]*)*$" }
   ],
   "steps": [
     { "label": "Create output directory", "cmd": "mkdir -p {{outdir}}/ooni-probe-{{timestamp}}", "stream": false, "skip_on_error": false },
-    { "label": "Write URL list", "cmd": "printf '%s' '{{urls}}' | tr ',' '\\n' > {{outdir}}/ooni-probe-{{timestamp}}/urls.txt", "stream": false, "skip_on_error": false },
+    { "label": "Write URL list", "cmd": "printf '%s' {{urls}} | tr ',' '\\n' > {{outdir}}/ooni-probe-{{timestamp}}/urls.txt", "stream": false, "skip_on_error": false },
     { "label": "Run OONI web-connectivity", "cmd": "ooniprobe run --test web-connectivity --input {{outdir}}/ooni-probe-{{timestamp}}/urls.txt", "stream": true, "skip_on_error": true },
     { "label": "Export report", "cmd": "ooniprobe report --text > {{outdir}}/ooni-probe-{{timestamp}}/ooni-report.txt", "stream": false, "skip_on_error": true }
   ],

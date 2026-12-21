@@ -24,7 +24,7 @@ const WIF_COMPRESSED = "KwDiBf89QgGbjEhKnhXJuH7LrciVrZi3qYjgd9M7rFU73sVHnoWn";
 
 function compose(allowedRoots?: string[]) {
   const sessionDir = mkdtempSync(join(tmpdir(), "ui-scan-jobs-"));
-  const cfg = loadConfig(allowedRoots === undefined ? { sessionDir } : { sessionDir, allowedRoots });
+  const cfg = loadConfig(allowedRoots === undefined ? { token: null, sessionDir } : { token: null, sessionDir, allowedRoots });
   const registry = new JobRegistry(cfg.sessionDir);
   const broadcaster = new SseBroadcaster();
   const vault = new SecretVault();

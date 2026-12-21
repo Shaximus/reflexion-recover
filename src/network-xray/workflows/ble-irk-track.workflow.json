@@ -5,8 +5,8 @@
   "category": "ble",
   "tools": [],
   "params": [
-    { "id": "irk", "label": "IRK (hex)", "type": "string", "required": true, "hint": "32 hex chars, e.g. from prior CryptAuth forensics" },
-    { "id": "pcap-file", "label": "Capture file to resolve against", "type": "string", "required": true }
+    { "id": "irk", "label": "IRK (hex)", "type": "string", "required": true, "hint": "32 hex chars, e.g. from prior CryptAuth forensics", "pattern": "^[0-9A-Fa-f]{32}$" },
+    { "id": "pcap-file", "label": "Capture file to resolve against", "type": "string", "required": true, "pattern": "^[A-Za-z0-9_@%+=:,./ ~-]+$" }
   ],
   "steps": [
     { "label": "Create output directory", "cmd": "mkdir -p {{outdir}}/ble-irk-track-{{timestamp}}", "stream": false, "skip_on_error": false },

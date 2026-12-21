@@ -20,7 +20,7 @@ const FIXTURE_VAULT = join(here, "..", "..", "..", "..", "..", "tests", "fixture
 const FIXTURE_ANSWERS = join(here, "..", "..", "..", "..", "..", "tests", "fixtures", "keplr", "test-answers.json");
 
 function compose() {
-  const cfg = loadConfig({ sessionDir: mkdtempSync(join(tmpdir(), "ui-crack-")) });
+  const cfg = loadConfig({ token: null, sessionDir: mkdtempSync(join(tmpdir(), "ui-crack-")) });
   const registry = new JobRegistry(cfg.sessionDir);
   const broadcaster = new SseBroadcaster();
   const vault = new SecretVault();
@@ -104,7 +104,7 @@ describe("crack adapter (job)", () => {
   });
 
   it("fails with a roots error before detection when params lie outside the allowed roots", async () => {
-    const cfg = loadConfig({
+    const cfg = loadConfig({ token: null,
       sessionDir: mkdtempSync(join(tmpdir(), "ui-crack-")),
       allowedRoots: [mkdtempSync(join(tmpdir(), "ui-crack-root-"))],
     });

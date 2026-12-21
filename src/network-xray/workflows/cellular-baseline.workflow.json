@@ -7,7 +7,7 @@
     { "bin": "scat", "pkg": "scat", "check": "scat --version", "optional": false }
   ],
   "params": [
-    { "id": "device", "label": "Device USB path", "type": "string", "required": true, "hint": "e.g. /dev/bus/usb/001/002" },
+    { "id": "device", "label": "Device USB path", "type": "string", "required": true, "hint": "e.g. /dev/bus/usb/001/002", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,63}$" },
     { "id": "duration", "label": "Capture duration (seconds)", "type": "number", "required": false, "default": 300 }
   ],
   "steps": [

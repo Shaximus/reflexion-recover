@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 
 function compose(overrides: Partial<UiConfig> = {}) {
-  const cfg = loadConfig({
+  const cfg = loadConfig({ token: null,
     sessionDir: mkdtempSync(join(tmpdir(), "ui-sync-sess-")),
     allowedRoots: [FIXTURES, root],
     ...overrides,

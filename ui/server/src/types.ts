@@ -91,7 +91,24 @@ export interface UiConfig {
   host: string;
   sessionDir: string;
   allowedRoots: string[];
-  token?: string;
+  /**
+   * Shared secret every /api/* route (except /api/health) and the terminal websocket require.
+   * loadConfig() always sets one: UI_TOKEN, or a random per-boot value. `null` is the only way
+   * to disable auth and exists for tests and embedding; the server entry refuses it.
+   */
+  token?: string | null;
+  /** True when loadConfig generated the token (so the entry point may write it to the 0600 token file). */
+  tokenGenerated?: boolean;
+  /**
+   * Opt-in (env UI_INJECT_TOKEN=1): embed the token in the SPA shell as a <meta> tag. Off by default because
+   * the shell is served without auth, so any local process could read the token from GET / and sidestep the
+   * owner-only token file. Never applied on a non-loopback bind or for a foreign Host.
+   */
+  injectToken?: boolean;
+  /** Extra accepted Host header values (env UI_ALLOWED_HOSTS, comma separated), e.g. a reverse-proxy name. */
+  allowedHosts?: string[];
+  /** Optional second token accepted only on /api/agent-ops/* (env AGENT_OPS_TOKEN), for bridge clients. */
+  bridgeToken?: string;
   clientDir: string;
   /** Wall-clock budget for a sync command before a 504 (env SYNC_TIMEOUT_MS; default 30000). */
   syncTimeoutMs?: number;

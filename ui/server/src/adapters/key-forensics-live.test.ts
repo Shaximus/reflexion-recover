@@ -46,7 +46,7 @@ function startRepairFixture(params: Record<string, unknown>): string {
 
 describe("key-forensics live SSE counters + cancel", () => {
   it("streams progress with examined counts before terminal, then completes", async () => {
-    const cfg = loadConfig({ sessionDir: mkdtempSync(join(tmpdir(), "ui-kf-live-a-")) });
+    const cfg = loadConfig({ token: null, sessionDir: mkdtempSync(join(tmpdir(), "ui-kf-live-a-")) });
     const registry = new JobRegistry(cfg.sessionDir);
     const broadcaster = new SseBroadcaster();
     const vault = new SecretVault();
@@ -92,7 +92,7 @@ describe("key-forensics live SSE counters + cancel", () => {
   }, 120000);
 
   it("cancel after the first progress event reaches the terminal status cancelled", async () => {
-    const cfg = loadConfig({ sessionDir: mkdtempSync(join(tmpdir(), "ui-kf-live-b-")) });
+    const cfg = loadConfig({ token: null, sessionDir: mkdtempSync(join(tmpdir(), "ui-kf-live-b-")) });
     const registry = new JobRegistry(cfg.sessionDir);
     const broadcaster = new SseBroadcaster();
     const vault = new SecretVault();

@@ -56,6 +56,30 @@ describe("xray routes", () => {
     expect(svc.get(body.job.jobId)?.capability).toBe("xray");
   });
 
+  it("rejects a hostile parameter with 400 before any job exists (validation at the HTTP boundary)", async () => {
+    const before = svc.list().length;
+    const res = await app.request("/api/xray/run", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ workflow: "wifi-survey", params: { interface: "wlan0; touch /tmp/pwned" } }),
+    });
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: { code: string; message: string } };
+    expect(body.error.code).toBe("bad-request");
+    expect(body.error.message).toMatch(/interface/);
+    expect(svc.list().length).toBe(before);
+  });
+
+  it("rejects a missing required parameter with 400", async () => {
+    const res = await app.request("/api/xray/run", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ workflow: "wifi-survey", params: {} }),
+    });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { message: string } }).error.message).toMatch(/missing required param: interface/);
+  });
+
   it("404s unknown workflow on run and bad-request on bad body", async () => {
     const unknown = await app.request("/api/xray/run", {
       method: "POST",

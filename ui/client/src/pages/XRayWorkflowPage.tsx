@@ -2,6 +2,7 @@
 // param form, run dispatch, live SSE stream of step output, evidence browser.
 
 import { useEffect, useRef, useState } from "react";
+import { api, withToken } from "../api/client";
 
 interface ParamSpec { id: string; label: string; type: string; required: boolean; default?: unknown; hint?: string; enum?: string[]; }
 interface ToolStatus { bin: string; pkg: string; found: boolean; version: string | null; optional: boolean; installHint: string; }
@@ -23,9 +24,8 @@ export function XRayWorkflowPage({ workflowId, onBack }: { workflowId: string; o
   const esRef = useRef<EventSource | null>(null);
 
   useEffect(() => {
-    fetch(`/api/xray/workflows/${workflowId}`)
-      .then((r) => { if (!r.ok) throw new Error(`workflow ${workflowId}: ${r.status}`); return r.json(); })
-      .then((d: Detail) => {
+    api<Detail>(`/api/xray/workflows/${workflowId}`)
+      .then((d) => {
         setDetail(d);
         const defaults: Record<string, string> = {};
         for (const p of d.workflow.params) defaults[p.id] = p.default === undefined ? "" : String(p.default);
@@ -38,23 +38,19 @@ export function XRayWorkflowPage({ workflowId, onBack }: { workflowId: string; o
   const run = async (): Promise<void> => {
     setLines([]); setJobStatus(null); setEvidence(null); setError(null);
     try {
-      const res = await fetch("/api/xray/run", {
+      const body = await api<{ job: { jobId: string } }>("/api/xray/run", {
         method: "POST",
-        headers: { "content-type": "application/json" },
         body: JSON.stringify({ workflow: workflowId, params }),
       });
-      if (!res.ok) throw new Error(`run dispatch failed: ${res.status}`);
-      const body = await res.json() as { job: { jobId: string } };
       setJobId(body.job.jobId);
-      const es = new EventSource(`/api/jobs/${body.job.jobId}/events`);
+      const es = new EventSource(withToken(`/api/jobs/${body.job.jobId}/events`));
       esRef.current = es;
       es.addEventListener("xray", (ev: MessageEvent) => {
         const d = JSON.parse(ev.data) as { step: string; stream: string; chunk: string };
         if (d.step === "done") {
           const meta = JSON.parse(d.chunk) as { runId: string; status: string };
-          fetch(`/api/xray/evidence/${meta.runId}`)
-            .then((r) => (r.ok ? r.json() : null))
-            .then((e: { runId: string; files: EvidenceFile[] } | null) => { if (e !== null) setEvidence(e); })
+          api<{ runId: string; files: EvidenceFile[] }>(`/api/xray/evidence/${meta.runId}`)
+            .then((e) => setEvidence(e))
             .catch(() => undefined);
         } else {
           setLines((prev) => [...prev, `${d.step}: ${d.chunk}`]);

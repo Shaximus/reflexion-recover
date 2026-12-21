@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { authHeaders } from "../api/client";
+import { authHeaders, withToken } from "../api/client";
 import { TerminalPanel } from "../components/TerminalPanel";
 
 interface SlotDTO { id: string; name: string; role: string; kind: string; created_at: string; }
@@ -15,7 +15,7 @@ function CardFeed({ runId, initial }: { runId: string | null; initial: string[] 
     // seed from the archive once per run; live SSE appends from here on
     setLines(initialRef.current);
     if (runId === null) return;
-    const es = new EventSource(`/api/agent-ops/runs/${runId}/events`);
+    const es = new EventSource(withToken(`/api/agent-ops/runs/${runId}/events`));
     es.addEventListener("feed", (e) => {
       const ev = JSON.parse((e as MessageEvent).data) as EventDTO;
       setLines((prev) => [...prev.slice(-99), `${ev.stream}: ${ev.line}`]);

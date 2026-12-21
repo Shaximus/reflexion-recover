@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { Hono } from "hono";
 import { z } from "zod";
-import { loadWorkflows } from "../../../../src/network-xray/loader.js";
+import { loadWorkflows, resolveParams } from "../../../../src/network-xray/loader.js";
 import { checkTools, missingRequired } from "../../../../src/network-xray/tool-check.js";
 import type { JobService } from "../jobs/runner.js";
 import { xrayEvidenceRoot } from "../adapters/xray.js";
@@ -62,6 +62,13 @@ export function xrayRoutes(svc: JobService): Hono {
     const { workflow, params } = parsed.data;
     const wf = loadWorkflows(dir).find((w) => w.id === workflow);
     if (wf === undefined) return c.json({ error: { code: "not-found", message: `unknown workflow: ${workflow}` } }, 404);
+    // Validate at the trust boundary: a parameter that fails its type/pattern never becomes a job
+    // (the engine re-validates before it builds a command, so this is fail-fast, not the only gate).
+    try {
+      resolveParams(wf, params);
+    } catch (err) {
+      return c.json({ error: { code: "bad-request", message: err instanceof Error ? err.message : String(err) } }, 400);
+    }
     try {
       const rec = svc.start("xray", { workflow, ...params });
       return c.json({ job: rec }, 202);

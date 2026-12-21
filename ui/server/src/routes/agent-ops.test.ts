@@ -13,9 +13,26 @@ describe("agent-ops routes", () => {
   let app: ReturnType<typeof agentOpsRoutes>;
   beforeEach(() => {
     const store = openStore(join(mkdtempSync(join(tmpdir(), "rt-")), "t.db"));
-    deps = { store, bus: createFeedBus({ store, client: null }), executor: okExec, token: "tok", allowLocal: false };
+    deps = { store, bus: createFeedBus({ store, client: null }), executor: okExec, token: "tok", bridgeToken: "bridge" };
     seedRoster(store);
     app = agentOpsRoutes(deps);
+  });
+  it("has no unauthenticated path: mutating routes reject a request with no credentials at all", async () => {
+    const body = JSON.stringify({ task: { steps: [{ label: "x", cmd: "true" }] } });
+    for (const [path, init] of [
+      ["/api/agent-ops/slots/slot-coder/run", { method: "POST", body }],
+      ["/api/agent-ops/slots/slot-coder/resume", { method: "POST" }],
+      ["/api/agent-ops/report", { method: "POST", body: JSON.stringify({ slot_id: "slot-coder", run_label: "x", source_agent: "a", stream: "stdout", lines: ["x"] }) }],
+    ] as const) {
+      expect((await app.request(path, init)).status, path).toBe(401);
+    }
+  });
+  it("accepts the bridge token as well as the UI token, and rejects a near miss", async () => {
+    const report = JSON.stringify({ slot_id: "slot-coder", run_label: "R", source_agent: "a", stream: "stdout", lines: ["x"] });
+    expect((await app.request("/api/agent-ops/report", { method: "POST", headers: { authorization: "Bearer bridge" }, body: report })).status).toBe(202);
+    expect((await app.request("/api/agent-ops/report", { method: "POST", headers: { authorization: "Bearer tok" }, body: report })).status).toBe(202);
+    expect((await app.request("/api/agent-ops/report", { method: "POST", headers: { authorization: "Bearer toK" }, body: report })).status).toBe(401);
+    expect((await app.request("/api/agent-ops/report", { method: "POST", headers: { authorization: "Bearer " }, body: report })).status).toBe(401);
   });
   it("lists seeded slots", async () => {
     const res = await app.request("/api/agent-ops/slots");

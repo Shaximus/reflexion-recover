@@ -139,20 +139,45 @@ Configuration is **environment-only** (no CLI flags):
 | Variable | Default | Purpose |
 |---|---|---|
 | `UI_PORT` | `4310` | Listen port. |
-| `UI_HOST` | `127.0.0.1` | Bind address. Loopback (`127.0.0.1`, `localhost`, `::1`) never requires auth. |
-| `UI_TOKEN` | *(unset)* | Shared secret gating the API when bound to a non-loopback host. |
+| `UI_HOST` | `127.0.0.1` | Bind address. Loopback binds need the token too: any web page open in your browser can reach `127.0.0.1`. |
+| `UI_TOKEN` | *(random per boot)* | Shared secret every `/api/*` route (except `/api/health`) and the terminal websocket require. Unset: a random 256-bit token is generated at boot and written to `~/.reflexion-recover/ui-token` (owner-only). Set: it is used as given and no file is written. An empty value counts as unset. |
+| `UI_INJECT_TOKEN` | *(unset)* | `1` embeds the token in the page (loopback binds only) so the UI needs no URL fragment. Off by default: the page is served without auth, so any local process could read the token from it and sidestep the owner-only token file. Single-user machines only. |
+| `UI_ALLOWED_HOSTS` | *(unset)* | Comma-separated extra `Host` header values to accept (reverse proxy, Tailscale name), e.g. `ark.lan:4310`. |
+| `AGENT_OPS_TOKEN` | *(unset)* | Optional second token accepted only on `/api/agent-ops/*`, for bridge clients that should not hold the UI token. |
 | `UI_SESSION_DIR` | `<cwd>/.ui-session` | Job registry / session state directory. |
 | `UI_ALLOWED_ROOTS` | home dir + OS temp dir | Colon-separated allow-list of roots file inputs may resolve inside. |
 | `SYNC_TIMEOUT_MS` | `30000` | Timeout (ms) for synchronous `/api/sync/*` routes; exceeded → `504`. |
 | `UI_CLIENT_DIR` | `<cwd>/ui/client/dist` | Built client bundle served as the static shell. |
 | `UI_WARN_NO_CLIENT` | *(unset)* | Startup-only flag: `0` silences the "client bundle not found — serving API only" warning. |
 
-Exposing beyond loopback (LAN / Tailscale): set `UI_HOST=0.0.0.1` **and**
-`UI_TOKEN=<secret>`. The API (`/api/*`, except `/api/health`) then requires
-`Authorization: Bearer <token>` or `?token=<secret>` (the query form exists
-because EventSource cannot set headers). The static app shell stays ungated
-and prompts for the token on demand. Without a token, a non-loopback bind is
-warned about but served unauthenticated.
+### Authentication
+
+Auth is always on. The server runs shell commands for you (the agent-ops dispatcher, the terminal and
+the X-Ray workflows), so "it only listens on loopback" is not a boundary: a web page in your browser can
+reach `127.0.0.1` too.
+
+- **Web UI:** open it with the token in the URL fragment (a fragment is never sent to the server, never reaches its
+  logs, and the page strips it from the address bar). The server prints this command at startup:
+  `printf '%s\n' "http://127.0.0.1:4310/#token=$(cat ~/.reflexion-recover/ui-token)"`, then open that URL. The tab
+  keeps the token until it is closed. On a single-user machine you can set `UI_INJECT_TOKEN=1` to skip this (see the
+  table: the token is then readable by any local process via `GET /`).
+- **Scripts and agents:** read `~/.reflexion-recover/ui-token` and send `Authorization: Bearer <token>`
+  (or `?token=` for EventSource).
+  `curl -H "Authorization: Bearer $(cat ~/.reflexion-recover/ui-token)" http://127.0.0.1:4310/api/jobs`
+- **Dev server (`npm run ui:dev:client`):** open it once as `http://localhost:5173/#token=<token from the file>`.
+- **Beyond loopback (LAN / Tailscale):** set `UI_HOST=0.0.0.0` **and** `UI_ALLOWED_HOSTS=<names clients use>`.
+  The token is never embedded in the page there, even with `UI_INJECT_TOKEN=1` (anyone who can load it would receive
+  it): open the UI with `#token=` or paste it into the prompt on first use, or set a fixed `UI_TOKEN` you control.
+
+Browser-facing guards on top of the token: the `Host` header must be an address the server answers to
+(stops DNS rebinding); mutating requests from a browser must be same-origin (`Origin` / `Sec-Fetch-Site`; stops
+CSRF); request bodies must be `application/json`; the terminal websocket checks Host, Origin and token during
+the handshake, with the token in `Sec-WebSocket-Protocol` and never in the URL. Refused requests are logged as
+one line (method and path only, never a query string or header).
+
+The X-Ray runner quotes every parameter it puts into a shell command and validates each against a per-parameter
+pattern (workflow files declare `pattern`; strings also reject control characters, a leading `-` and over 512
+characters). Do not wrap `{{param}}` placeholders in your own quotes in workflow templates; the engine does it.
 
 For the full UI workflow guide (pipeline pages, jobs & SSE, secrets handling),
 see [`docs/OPERATOR.md`](docs/OPERATOR.md).

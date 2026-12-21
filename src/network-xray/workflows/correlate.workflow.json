@@ -5,7 +5,7 @@
   "category": "correlation",
   "tools": [],
   "params": [
-    { "id": "evidence-dir", "label": "Evidence dir containing prior runs", "type": "string", "required": false, "default": "~/.reflexion-recover/xray-evidence" }
+    { "id": "evidence-dir", "label": "Evidence dir containing prior runs", "type": "string", "required": false, "default": "~/.reflexion-recover/xray-evidence", "pattern": "^[A-Za-z0-9_@%+=:,./ ~-]+$" }
   ],
   "steps": [
     { "label": "Create output directory", "cmd": "mkdir -p {{outdir}}/correlate-{{timestamp}}", "stream": false, "skip_on_error": false },

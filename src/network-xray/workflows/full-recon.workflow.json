@@ -5,10 +5,10 @@
   "category": "correlation",
   "tools": [],
   "params": [
-    { "id": "wifi-interface", "label": "Wi-Fi monitor interface", "type": "string", "required": true },
-    { "id": "ble-adapter", "label": "BLE adapter", "type": "string", "required": false, "default": "hci0" },
+    { "id": "wifi-interface", "label": "Wi-Fi monitor interface", "type": "string", "required": true, "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,31}$" },
+    { "id": "ble-adapter", "label": "BLE adapter", "type": "string", "required": false, "default": "hci0", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,31}$" },
     { "id": "duration", "label": "Capture duration (seconds)", "type": "number", "required": false, "default": 300 },
-    { "id": "destinations", "label": "Destinations (comma-separated)", "type": "string", "required": true }
+    { "id": "destinations", "label": "Destinations (comma-separated)", "type": "string", "required": true, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*(,[A-Za-z0-9][A-Za-z0-9._:-]*)*$" }
   ],
   "steps": [
     { "label": "Create output directory", "cmd": "mkdir -p {{outdir}}/full-recon-{{timestamp}}", "stream": false, "skip_on_error": false },

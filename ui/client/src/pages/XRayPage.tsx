@@ -3,6 +3,7 @@
 // Clicking a card opens the per-workflow page (param form, live stream, evidence).
 
 import { useCallback, useEffect, useState } from "react";
+import { api } from "../api/client";
 import { XRayWorkflowPage } from "./XRayWorkflowPage";
 
 interface WorkflowSummary {
@@ -35,13 +36,11 @@ export function XRayPage({ initialWorkflow }: { initialWorkflow?: string }) {
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(() => {
-    fetch("/api/xray/workflows")
-      .then((r) => r.json())
-      .then((b: { workflows: WorkflowSummary[] }) => setWorkflows(b.workflows))
+    api<{ workflows: WorkflowSummary[] }>("/api/xray/workflows")
+      .then((b) => setWorkflows(b.workflows))
       .catch((e: unknown) => setError(String(e)));
-    fetch("/api/jobs")
-      .then((r) => r.json())
-      .then((b: { jobs: JobRow[] }) => setJobs(b.jobs.filter((j) => j.capability === "xray").slice(0, 10)))
+    api<{ jobs: JobRow[] }>("/api/jobs")
+      .then((b) => setJobs(b.jobs.filter((j) => j.capability === "xray").slice(0, 10)))
       .catch(() => undefined);
   }, []);
   useEffect(() => { refresh(); }, [refresh]);
