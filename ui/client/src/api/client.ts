@@ -22,7 +22,7 @@ export interface JobDTO {
   progress?: JobProgressDTO; result?: JobResultDTO; error?: string; secretAvailable: boolean;
 }
 
-import { TOKEN_META_NAME, tokenFromDocument, withTokenQuery } from "./token";
+import { TOKEN_META_NAME, takeTokenFromUrl, tokenFromDocument, withTokenQuery } from "./token";
 
 // --- M4 T2: token auth client ---
 // Session-scoped token store. sessionStorage (not localStorage): the token is
@@ -45,24 +45,22 @@ export function setToken(token: string): void {
 }
 
 /**
- * Boot-time capture: if the URL carries ?token=<t> (non-empty), store it and
- * strip the parameter from the address bar (history.replaceState) so it does
- * not linger in history or shared links. Called from main.tsx before render.
+ * Boot-time capture: the operator opens the UI as http://127.0.0.1:<port>/#token=<t> (a fragment is never sent
+ * to the server; ?token=<t> also works). The token is stored for the tab and stripped from the address bar
+ * (history.replaceState) so it does not linger in history or shared links. Called from main.tsx before render.
  */
 export function initTokenFromUrl(): void {
   if (typeof window === "undefined") return;
-  const params = new URLSearchParams(window.location.search);
-  const token = params.get("token");
-  if (token === null || token === "") return;
-  setToken(token);
-  params.delete("token");
-  const qs = params.toString();
-  window.history.replaceState(null, "", window.location.pathname + (qs !== "" ? `?${qs}` : "") + window.location.hash);
+  const taken = takeTokenFromUrl(window.location.search, window.location.hash);
+  if (taken.token === null) return;
+  setToken(taken.token);
+  window.history.replaceState(null, "", window.location.pathname + taken.search + taken.hash);
 }
 
 /**
- * Boot-time capture of the token the server injects into the page as a <meta> tag (loopback binds
- * only; wide binds paste it into TokenGate). The tag is removed once read.
+ * Boot-time capture of a token the server embedded in the page as a <meta> tag. That only happens when the
+ * operator opted in with UI_INJECT_TOKEN=1 on a loopback bind; otherwise this finds nothing and the URL
+ * fragment (or TokenGate) supplies the token. The tag is removed once read.
  */
 export function initTokenFromMeta(): void {
   if (typeof document === "undefined") return;

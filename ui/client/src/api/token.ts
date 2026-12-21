@@ -17,6 +17,24 @@ export function tokenFromDocument(doc: MetaLookup): string | null {
   return content !== null && content !== "" ? content : null;
 }
 
+/**
+ * Pull a token out of the page URL. The operator opens the UI as `http://127.0.0.1:4310/#token=<token>`: a
+ * fragment is never sent to the server, written to its logs, or leaked in a Referer. The older `?token=` form
+ * still works. When a token is found it is removed from both parts so it does not linger in history; with no
+ * (or an empty) token both parts come back untouched. The fragment wins when both are present.
+ */
+export function takeTokenFromUrl(search: string, hash: string): { token: string | null; search: string; hash: string } {
+  const fromHash = new URLSearchParams(hash.replace(/^#/, ""));
+  const fromSearch = new URLSearchParams(search);
+  const token = [fromHash.get("token"), fromSearch.get("token")].find((t) => t !== null && t !== "") ?? null;
+  if (token === null) return { token: null, search, hash };
+  fromHash.delete("token");
+  fromSearch.delete("token");
+  const h = fromHash.toString();
+  const q = fromSearch.toString();
+  return { token, search: q === "" ? "" : `?${q}`, hash: h === "" ? "" : `#${h}` };
+}
+
 /** EventSource cannot set headers, so its token rides the ?token= query the server also accepts. */
 export function withTokenQuery(url: string, token: string | null): string {
   if (token === null) return url;

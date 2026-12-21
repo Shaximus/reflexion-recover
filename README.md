@@ -141,6 +141,7 @@ Configuration is **environment-only** (no CLI flags):
 | `UI_PORT` | `4310` | Listen port. |
 | `UI_HOST` | `127.0.0.1` | Bind address. Loopback binds need the token too: any web page open in your browser can reach `127.0.0.1`. |
 | `UI_TOKEN` | *(random per boot)* | Shared secret every `/api/*` route (except `/api/health`) and the terminal websocket require. Unset: a random 256-bit token is generated at boot and written to `~/.reflexion-recover/ui-token` (owner-only). Set: it is used as given and no file is written. An empty value counts as unset. |
+| `UI_INJECT_TOKEN` | *(unset)* | `1` embeds the token in the page (loopback binds only) so the UI needs no URL fragment. Off by default: the page is served without auth, so any local process could read the token from it and sidestep the owner-only token file. Single-user machines only. |
 | `UI_ALLOWED_HOSTS` | *(unset)* | Comma-separated extra `Host` header values to accept (reverse proxy, Tailscale name), e.g. `ark.lan:4310`. |
 | `AGENT_OPS_TOKEN` | *(unset)* | Optional second token accepted only on `/api/agent-ops/*`, for bridge clients that should not hold the UI token. |
 | `UI_SESSION_DIR` | `<cwd>/.ui-session` | Job registry / session state directory. |
@@ -155,16 +156,18 @@ Auth is always on. The server runs shell commands for you (the agent-ops dispatc
 the X-Ray workflows), so "it only listens on loopback" is not a boundary: a web page in your browser can
 reach `127.0.0.1` too.
 
-- **Web UI on loopback:** nothing to do. The server hands the page the token itself (a `<meta>` tag, loopback
-  binds only, never cached) and the page sends it on every call.
+- **Web UI:** open it with the token in the URL fragment (a fragment is never sent to the server, never reaches its
+  logs, and the page strips it from the address bar). The server prints this command at startup:
+  `printf '%s\n' "http://127.0.0.1:4310/#token=$(cat ~/.reflexion-recover/ui-token)"`, then open that URL. The tab
+  keeps the token until it is closed. On a single-user machine you can set `UI_INJECT_TOKEN=1` to skip this (see the
+  table: the token is then readable by any local process via `GET /`).
 - **Scripts and agents:** read `~/.reflexion-recover/ui-token` and send `Authorization: Bearer <token>`
   (or `?token=` for EventSource).
   `curl -H "Authorization: Bearer $(cat ~/.reflexion-recover/ui-token)" http://127.0.0.1:4310/api/jobs`
-- **Dev server (`npm run ui:dev:client`):** open it once as
-  `http://localhost:5173/?token=$(cat ~/.reflexion-recover/ui-token)`; the page keeps the token for the tab.
+- **Dev server (`npm run ui:dev:client`):** open it once as `http://localhost:5173/#token=<token from the file>`.
 - **Beyond loopback (LAN / Tailscale):** set `UI_HOST=0.0.0.0` **and** `UI_ALLOWED_HOSTS=<names clients use>`.
-  The token is *not* injected into the page there (anyone who can load it would receive it): paste it into the
-  prompt on first use, or set a fixed `UI_TOKEN` you control.
+  The token is never embedded in the page there, even with `UI_INJECT_TOKEN=1` (anyone who can load it would receive
+  it): open the UI with `#token=` or paste it into the prompt on first use, or set a fixed `UI_TOKEN` you control.
 
 Browser-facing guards on top of the token: the `Host` header must be an address the server answers to
 (stops DNS rebinding); mutating requests from a browser must be same-origin (`Origin` / `Sec-Fetch-Site`; stops

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowedHostHeaders, checkBrowserOrigin, checkHost, generateToken, redactPath } from "./guard.js";
+import { allowedHostHeaders, checkBrowserOrigin, checkHost, generateToken, isLoopbackHostHeader, redactPath } from "./guard.js";
 
 const cfg = { host: "127.0.0.1", port: 4310 };
 
@@ -44,6 +44,22 @@ describe("allowedHostHeaders / checkHost (DNS rebinding)", () => {
 
   it("does not guess hostnames on a non-loopback bind with no allow-list (the token is the gate there)", () => {
     expect(checkHost("192.168.2.15:4310", { host: "0.0.0.0", port: 4310 }).ok).toBe(true);
+  });
+});
+
+describe("isLoopbackHostHeader (the only Hosts that may ever be handed the token)", () => {
+  it("accepts the built-in loopback names, with or without the listening port", () => {
+    for (const h of ["127.0.0.1:4310", "localhost:4310", "[::1]:4310", "localhost", "LOCALHOST:4310"]) {
+      expect(isLoopbackHostHeader(h, 4310), h).toBe(true);
+    }
+  });
+  it("rejects everything else, including names an operator allow-listed for a reverse proxy", () => {
+    for (const h of ["proxy.example:4310", "ark.lan:4310", "127.0.0.1:9999", "127.0.0.1.evil.example", "", undefined]) {
+      expect(isLoopbackHostHeader(h, 4310), String(h)).toBe(false);
+    }
+    // allowedHosts widens what the server ANSWERS to, never what receives the token
+    expect(checkHost("proxy.example:4310", { host: "127.0.0.1", port: 4310, allowedHosts: ["proxy.example:4310"] }).ok).toBe(true);
+    expect(isLoopbackHostHeader("proxy.example:4310", 4310)).toBe(false);
   });
 });
 

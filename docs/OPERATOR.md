@@ -211,8 +211,10 @@ and key-forensics; every other job runs to completion. Progress events carry
 ### Token authentication (always on)
 
 Every `/api/*` route except `/api/health`, and the terminal websocket, require the per-boot token,
-loopback included. On loopback the page receives it automatically; scripts read
-`~/.reflexion-recover/ui-token` and send `Authorization: Bearer <token>`. When you expose the UI on a LAN or
-Tailscale (`UI_HOST` non-loopback), also set `UI_ALLOWED_HOSTS`; the page is **not** handed the token there, so
-the app prompts for it on first 401 (paste it, or set a fixed `UI_TOKEN`). The static shell stays ungated so
-the prompt has something to render. See the README "Authentication" section for the full list of guards.
+loopback included. Open the UI with the token in the URL fragment (never sent to the server; the page strips it):
+`printf '%s\n' "http://127.0.0.1:4310/#token=$(cat ~/.reflexion-recover/ui-token)"`, then open that URL (the server prints
+this command at startup). Scripts read `~/.reflexion-recover/ui-token` and send `Authorization: Bearer <token>`. When you
+expose the UI on a LAN or Tailscale (`UI_HOST` non-loopback), also set `UI_ALLOWED_HOSTS`; the app prompts for the token on
+first 401 (paste it, or set a fixed `UI_TOKEN`). The static shell stays ungated so the prompt has something to render.
+`UI_INJECT_TOKEN=1` embeds the token in the page on loopback binds: single-user machines only, since any local process can
+read it from `GET /`. See the README "Authentication" section for the full list of guards.

@@ -27,12 +27,15 @@ if (typeof token !== "string" || token === "") throw new Error("auth cannot be d
 if (!isLoopback(cfg.host)) {
   console.warn(`ui: bound to non-loopback host ${cfg.host} — every request needs the token; set UI_ALLOWED_HOSTS to the names clients use`);
 }
-if (cfg.tokenGenerated === true) {
-  // Local tooling (agents, scripts) reads it from here; the web UI is handed it automatically on loopback.
-  const where = writeTokenFile(token);
-  console.log(`ui: per-boot token written to ${where} (owner-only)`);
+const where = cfg.tokenGenerated === true ? writeTokenFile(token) : null;
+if (where !== null) console.log(`ui: per-boot token written to ${where} (owner-only)`);
+else console.log("ui: using the token from UI_TOKEN");
+if (cfg.injectToken === true) {
+  console.warn("ui: UI_INJECT_TOKEN=1: the page embeds the token, so any local process can read it from GET /; use only on a single-user machine");
 } else {
-  console.log("ui: using the token from UI_TOKEN");
+  // Never print the token itself (logs, scrollback). The fragment is not sent to the server.
+  const src = where !== null ? `$(cat ${where})` : "$UI_TOKEN";
+  console.log(`ui: open the UI with the token in the URL fragment:  printf '%s\\n' "http://127.0.0.1:${cfg.port}/#token=${src}"`);
 }
 const registry = new JobRegistry(cfg.sessionDir);
 registry.markInterruptedOnBoot();

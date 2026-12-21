@@ -28,6 +28,7 @@ export function loadConfig(overrides: Partial<UiConfig> = {}): UiConfig {
     allowedRoots,
     token,
     tokenGenerated: token !== null && overrides.token === undefined && envToken === undefined,
+    injectToken: overrides.injectToken ?? env.UI_INJECT_TOKEN === "1",
     allowedHosts: overrides.allowedHosts ?? (envHosts.length > 0 ? envHosts : undefined),
     bridgeToken: overrides.bridgeToken ?? (env.AGENT_OPS_TOKEN !== undefined && env.AGENT_OPS_TOKEN !== "" ? env.AGENT_OPS_TOKEN : undefined),
     clientDir: resolve(overrides.clientDir ?? env.UI_CLIENT_DIR ?? resolve(process.cwd(), "ui/client/dist")),

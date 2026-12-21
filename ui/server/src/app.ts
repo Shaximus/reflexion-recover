@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { authMiddleware, isLoopback } from "./auth.js";
-import { checkBrowserOrigin, checkHost, logDenied } from "./guard.js";
+import { checkBrowserOrigin, checkHost, isLoopbackHostHeader, logDenied } from "./guard.js";
 import { healthRoutes } from "./routes/health.js";
 import { fsRoutes } from "./routes/fs.js";
 import { jobsRoutes } from "./routes/jobs.js";
@@ -70,11 +70,24 @@ function jsonBodyGuard(): MiddlewareHandler {
   };
 }
 
-/** The SPA shell with the per-boot token handed to it, but only where that is safe. */
-function renderIndex(cfg: UiConfig, html: string): { html: string; token: boolean } {
-  // Safe only on a loopback bind (the Host guard already ran): on a wide bind, whoever can load the
-  // page would receive the token, so operators there paste it into TokenGate instead.
-  if (typeof cfg.token !== "string" || cfg.token === "" || !isLoopback(cfg.host)) return { html, token: false };
+/** What the shell's embedding rules need to know about the request. */
+interface IndexRequest { host: string; fetchDest: string | undefined; fetchSite: string | undefined }
+
+/**
+ * The SPA shell, with the per-boot token embedded only when the operator opted in (UiConfig.injectToken).
+ * This response is unauthenticated, so even then the token goes only to: a loopback bind; a request that
+ * arrived under a built-in loopback Host (never an allow-listed reverse-proxy name); and a browser page
+ * navigation (Sec-Fetch-Dest: document from this site), not curl, a script, or a sub-resource load. That last
+ * check is hygiene, not a boundary: a hostile local process can forge the headers, which is why this is opt-in.
+ */
+function renderIndex(cfg: UiConfig, html: string, req: IndexRequest): { html: string; token: boolean } {
+  const navigation = req.fetchDest === "document" && (req.fetchSite === "none" || req.fetchSite === "same-origin");
+  if (
+    cfg.injectToken !== true || typeof cfg.token !== "string" || cfg.token === "" ||
+    !isLoopback(cfg.host) || !isLoopbackHostHeader(req.host, cfg.port) || !navigation
+  ) {
+    return { html, token: false };
+  }
   const meta = `<meta name="reflexion-ui-token" content="${cfg.token}">`;
   return { html: /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => `${m}${meta}`) : `${meta}${html}`, token: true };
 }
@@ -110,7 +123,11 @@ export function createApp(cfg: UiConfig, deps: AppDeps, startedAtMs: number = Da
       if (!existsSync(clientIndex)) {
         return c.json({ error: { code: "client-missing", message: `client bundle missing at ${cfg.clientDir}` } }, 500);
       }
-      const out = renderIndex(cfg, readFileSync(clientIndex, "utf8"));
+      const out = renderIndex(cfg, readFileSync(clientIndex, "utf8"), {
+        host: c.req.header("host") ?? new URL(c.req.url).host,
+        fetchDest: c.req.header("sec-fetch-dest"),
+        fetchSite: c.req.header("sec-fetch-site"),
+      });
       if (out.token) c.header("Cache-Control", "no-store");
       return c.html(out.html);
     };

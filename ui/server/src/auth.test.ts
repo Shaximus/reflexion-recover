@@ -207,34 +207,74 @@ describe("denied requests are logged without secrets", () => {
   });
 });
 
-describe("token delivery to the same-origin SPA shell", () => {
+describe("token delivery to the SPA shell (opt-in: an unauthenticated page must not hand out the credential)", () => {
   function clientDirWithIndex(): string {
     const dir = mkdtempSync(join(tmpdir(), "ui-client-"));
     writeFileSync(join(dir, "index.html"), "<!doctype html><html><head><title>x</title></head><body><div id=root></div></body></html>");
     return dir;
   }
+  const withInject = (overrides: Parameters<typeof compose>[0]) => {
+    const c = compose(overrides);
+    c.cfg.injectToken = true;
+    return c;
+  };
 
-  it("injects the token as a meta tag, uncached, on a loopback bind with an allowed Host", async () => {
+  it("does NOT put the token in the page by default: any local process can GET it, which would defeat the 0600 token file", async () => {
     const { cfg, deps } = compose({ token: "s3cret", clientDir: clientDirWithIndex() });
+    expect(cfg.injectToken).toBeFalsy();
     const app = createApp(cfg, deps);
     for (const path of ["/", "/xray", "/index.html"]) {
       const res = await app.request(path);
+      expect(res.status, path).toBe(200);
+      const text = await res.text();
+      expect(text, path).not.toContain("s3cret");
+      expect(text, path).not.toContain("reflexion-ui-token");
+    }
+  });
+
+  const NAV = { "Sec-Fetch-Dest": "document", "Sec-Fetch-Site": "none" };
+
+  it("injects it, uncached, only when the operator opts in on a loopback bind, for a browser page navigation", async () => {
+    const { cfg, deps } = withInject({ token: "s3cret", clientDir: clientDirWithIndex() });
+    const app = createApp(cfg, deps);
+    for (const path of ["/", "/xray", "/index.html"]) {
+      const res = await app.request(path, { headers: NAV });
       expect(res.status, path).toBe(200);
       expect(await res.text(), path).toContain('<meta name="reflexion-ui-token" content="s3cret">');
       expect(res.headers.get("cache-control"), path).toMatch(/no-store/);
     }
   });
 
-  it("never injects it on a non-loopback bind (anyone who can load the page would receive the token)", async () => {
-    const { cfg, deps } = compose({ host: "0.0.0.0", token: "s3cret", clientDir: clientDirWithIndex() });
-    const text = await (await createApp(cfg, deps).request("/")).text();
+  it("even when opted in, hands the token only to a browser document navigation (not curl, scripts, or sub-resource loads)", async () => {
+    const { cfg, deps } = withInject({ token: "s3cret", clientDir: clientDirWithIndex() });
+    const app = createApp(cfg, deps);
+    const none: Record<string, string>[] = [{}, { "Sec-Fetch-Dest": "script", "Sec-Fetch-Site": "same-origin" }, { "Sec-Fetch-Dest": "iframe", "Sec-Fetch-Site": "same-origin" }, { "Sec-Fetch-Dest": "document", "Sec-Fetch-Site": "cross-site" }, { "Sec-Fetch-Dest": "document", "Sec-Fetch-Site": "same-site" }];
+    for (const headers of none) expect(await (await app.request("/", { headers })).text(), JSON.stringify(headers)).not.toContain("s3cret");
+    for (const site of ["none", "same-origin"]) {
+      expect(await (await app.request("/", { headers: { "Sec-Fetch-Dest": "document", "Sec-Fetch-Site": site } })).text(), site).toContain("s3cret");
+    }
+  });
+
+  it("never hands it to a Host the operator allow-listed for a reverse proxy: the bind is loopback but the client may not be", async () => {
+    const { cfg, deps } = withInject({ token: "s3cret", clientDir: clientDirWithIndex() });
+    cfg.allowedHosts = ["proxy.example:4310"];
+    const app = createApp(cfg, deps);
+    const viaProxy = await app.request("/", { headers: { ...NAV, host: "proxy.example:4310" } });
+    expect(viaProxy.status).toBe(200);
+    expect(await viaProxy.text()).not.toContain("s3cret");
+    expect(await (await app.request("/", { headers: { ...NAV, host: `localhost:${cfg.port}` } })).text()).toContain("s3cret");
+  });
+
+  it("never injects it on a non-loopback bind, even when opted in (anyone who can load the page would receive it)", async () => {
+    const { cfg, deps } = withInject({ host: "0.0.0.0", token: "s3cret", clientDir: clientDirWithIndex() });
+    const text = await (await createApp(cfg, deps).request("/", { headers: NAV })).text();
     expect(text).not.toContain("s3cret");
     expect(text).not.toContain("reflexion-ui-token");
   });
 
-  it("never injects it for a foreign Host", async () => {
-    const { cfg, deps } = compose({ token: "s3cret", clientDir: clientDirWithIndex() });
-    const res = await createApp(cfg, deps).request("/", { headers: { host: "evil.example" } });
+  it("never injects it for a foreign Host, even when opted in", async () => {
+    const { cfg, deps } = withInject({ token: "s3cret", clientDir: clientDirWithIndex() });
+    const res = await createApp(cfg, deps).request("/", { headers: { ...NAV, host: "evil.example" } });
     expect(res.status).toBe(403);
     expect(await res.text()).not.toContain("s3cret");
   });

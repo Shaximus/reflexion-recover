@@ -17,15 +17,30 @@ export function generateToken(): string {
   return randomBytes(32).toString("hex");
 }
 
-/** Host header values the server answers to (lower-case, with and without the port). */
-export function allowedHostHeaders(cfg: GuardCfg): Set<string> {
+function loopbackHostHeaders(port: number): Set<string> {
   const out = new Set<string>();
   for (const n of LOOPBACK_NAMES) {
     out.add(n);
-    out.add(`${n}:${cfg.port}`);
+    out.add(`${n}:${port}`);
   }
+  return out;
+}
+
+/** Host header values the server answers to (lower-case, with and without the port). */
+export function allowedHostHeaders(cfg: GuardCfg): Set<string> {
+  const out = loopbackHostHeaders(cfg.port);
   for (const h of cfg.allowedHosts ?? []) out.add(h.toLowerCase());
   return out;
+}
+
+/**
+ * True only for the built-in loopback names. `allowedHosts` widens what the server ANSWERS to (a reverse proxy
+ * on this machine reaches a loopback bind under its public name), but a request arriving under such a name may
+ * come from anywhere, so it must never be handed the token.
+ */
+export function isLoopbackHostHeader(header: string | undefined, port: number): boolean {
+  const h = (header ?? "").trim().toLowerCase();
+  return h !== "" && loopbackHostHeaders(port).has(h);
 }
 
 /**

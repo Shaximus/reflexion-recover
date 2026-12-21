@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TOKEN_META_NAME, tokenFromDocument, withTokenQuery, wsProtocols } from "../../ui/client/src/api/token.js";
+import { TOKEN_META_NAME, takeTokenFromUrl, tokenFromDocument, withTokenQuery, wsProtocols } from "../../ui/client/src/api/token.js";
 import { WS_PROTOCOL, WS_TOKEN_PREFIX, checkUpgrade, decodeWsToken } from "../../ui/server/src/terminal-ws.js";
 
 function fakeDoc(content: string | null) {
@@ -16,6 +16,25 @@ describe("tokenFromDocument", () => {
   it("returns null when there is no meta tag or it is empty", () => {
     expect(tokenFromDocument(fakeDoc(null))).toBeNull();
     expect(tokenFromDocument(fakeDoc(""))).toBeNull();
+  });
+});
+
+describe("takeTokenFromUrl (the operator opens the UI with the token in the URL)", () => {
+  it("reads it from the fragment, which the browser never sends to the server, and strips it", () => {
+    expect(takeTokenFromUrl("", "#token=abc123")).toEqual({ token: "abc123", search: "", hash: "" });
+  });
+  it("still reads the older ?token= form and strips only that parameter", () => {
+    expect(takeTokenFromUrl("?token=abc123&tab=2", "")).toEqual({ token: "abc123", search: "?tab=2", hash: "" });
+  });
+  it("keeps unrelated fragment parameters and percent-decodes the token", () => {
+    expect(takeTokenFromUrl("", "#panel=jobs&token=a%20b%26c")).toEqual({ token: "a b&c", search: "", hash: "#panel=jobs" });
+  });
+  it("prefers the fragment when both are present and strips both", () => {
+    expect(takeTokenFromUrl("?token=old", "#token=new")).toEqual({ token: "new", search: "", hash: "" });
+  });
+  it("leaves a URL with no token untouched", () => {
+    expect(takeTokenFromUrl("?a=1", "#x")).toEqual({ token: null, search: "?a=1", hash: "#x" });
+    expect(takeTokenFromUrl("?token=", "#token=")).toEqual({ token: null, search: "?token=", hash: "#token=" });
   });
 });
 
