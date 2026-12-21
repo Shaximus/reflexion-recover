@@ -7,14 +7,14 @@
     { "bin": "traceroute", "pkg": "traceroute", "check": "traceroute --version", "optional": false }
   ],
   "params": [
-    { "id": "interface-a", "label": "Uplink A label", "type": "string", "required": true },
-    { "id": "interface-b", "label": "Uplink B label", "type": "string", "required": true },
-    { "id": "destinations", "label": "Destinations (comma-separated)", "type": "string", "required": true }
+    { "id": "interface-a", "label": "Uplink A label", "type": "string", "required": true, "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,31}$" },
+    { "id": "interface-b", "label": "Uplink B label", "type": "string", "required": true, "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,31}$" },
+    { "id": "destinations", "label": "Destinations (comma-separated)", "type": "string", "required": true, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*(,[A-Za-z0-9][A-Za-z0-9._:-]*)*$" }
   ],
   "steps": [
     { "label": "Create output directory", "cmd": "mkdir -p {{outdir}}/path-comparison-{{timestamp}}", "stream": false, "skip_on_error": false },
-    { "label": "Battery through A (requires root: switch route in a terminal first)", "cmd": "for d in $(printf '%s' '{{destinations}}' | tr ',' ' '); do echo \"=== {{interface-a}} $d\"; traceroute -m 12 -w 2 \"$d\"; done > {{outdir}}/path-comparison-{{timestamp}}/path-a.txt", "stream": false, "skip_on_error": true },
-    { "label": "Battery through B (requires root: switch route in a terminal first)", "cmd": "for d in $(printf '%s' '{{destinations}}' | tr ',' ' '); do echo \"=== {{interface-b}} $d\"; traceroute -m 12 -w 2 \"$d\"; done > {{outdir}}/path-comparison-{{timestamp}}/path-b.txt", "stream": false, "skip_on_error": true },
+    { "label": "Battery through A (requires root: switch route in a terminal first)", "cmd": "for d in $(printf '%s' {{destinations}} | tr ',' ' '); do echo === {{interface-a}} \"$d\"; traceroute -m 12 -w 2 \"$d\"; done > {{outdir}}/path-comparison-{{timestamp}}/path-a.txt", "stream": false, "skip_on_error": true },
+    { "label": "Battery through B (requires root: switch route in a terminal first)", "cmd": "for d in $(printf '%s' {{destinations}} | tr ',' ' '); do echo === {{interface-b}} \"$d\"; traceroute -m 12 -w 2 \"$d\"; done > {{outdir}}/path-comparison-{{timestamp}}/path-b.txt", "stream": false, "skip_on_error": true },
     { "label": "Diff paths", "cmd": "diff -u {{outdir}}/path-comparison-{{timestamp}}/path-a.txt {{outdir}}/path-comparison-{{timestamp}}/path-b.txt > {{outdir}}/path-comparison-{{timestamp}}/path-diff.txt || true", "stream": false, "skip_on_error": false }
   ],
   "outputs": [

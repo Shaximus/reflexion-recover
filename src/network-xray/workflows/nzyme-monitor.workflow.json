@@ -7,13 +7,13 @@
     { "bin": "nzyme", "pkg": "nzyme", "check": "nzyme --version", "optional": false }
   ],
   "params": [
-    { "id": "interface", "label": "Monitor-mode interface", "type": "string", "required": true },
-    { "id": "expected-bssids", "label": "Expected BSSIDs (comma-separated)", "type": "string", "required": true },
-    { "id": "alert-webhook", "label": "Alert webhook (optional)", "type": "string", "required": false, "default": "" }
+    { "id": "interface", "label": "Monitor-mode interface", "type": "string", "required": true, "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,31}$" },
+    { "id": "expected-bssids", "label": "Expected BSSIDs (comma-separated)", "type": "string", "required": true, "pattern": "^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}(,[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5})*$" },
+    { "id": "alert-webhook", "label": "Alert webhook (optional)", "type": "string", "required": false, "default": "", "pattern": "^(https?://[A-Za-z0-9._~:/?#@!$&()*+;=%,-]+)?$" }
   ],
   "steps": [
     { "label": "Create output directory", "cmd": "mkdir -p {{outdir}}/nzyme-monitor-{{timestamp}}", "stream": false, "skip_on_error": false },
-    { "label": "Start Nzyme tap", "cmd": "nzyme --interface {{interface}} --expected-bssids {{expected-bssids}} --alert-webhook \"{{alert-webhook}}\" --tap start --stream", "stream": true, "skip_on_error": false }
+    { "label": "Start Nzyme tap", "cmd": "nzyme --interface {{interface}} --expected-bssids {{expected-bssids}} --alert-webhook {{alert-webhook}} --tap start --stream", "stream": true, "skip_on_error": false }
   ],
   "outputs": [
     { "type": "stream", "path": "stdout" }

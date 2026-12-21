@@ -10,6 +10,7 @@ import { verifyManifest } from "../../src/network-xray/evidence.js";
 import { resolveRpa, rpaCandidate } from "../../src/network-xray/parser.js";
 import type { Workflow } from "../../src/network-xray/types.js";
 import type { ToolStatus } from "../../src/network-xray/tool-check.js";
+import { sampleFor } from "./helpers/xray-samples.js";
 
 const WORKFLOWS_DIR = join(process.cwd(), "src/network-xray/workflows");
 const DRYROOT = mkdtempSync(join(tmpdir(), "xray-dry-"));
@@ -23,14 +24,7 @@ const EXPECTED_IDS = [
 
 function sampleParams(wf: Workflow): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const p of wf.params) {
-    switch (p.type) {
-      case "number": out[p.id] = 5; break;
-      case "boolean": out[p.id] = true; break;
-      case "enum": out[p.id] = p.enum?.[0] ?? "sample"; break;
-      default: out[p.id] = "sample";
-    }
-  }
+  for (const p of wf.params) out[p.id] = sampleFor(p);
   return out;
 }
 

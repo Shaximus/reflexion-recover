@@ -7,7 +7,7 @@
     { "bin": "curl", "pkg": "curl", "check": "curl --version", "optional": false }
   ],
   "params": [
-    { "id": "device-ip", "label": "Rayhunter device IP", "type": "string", "required": true }
+    { "id": "device-ip", "label": "Rayhunter device IP", "type": "string", "required": true, "pattern": "^[A-Za-z0-9][A-Za-z0-9.:-]{0,252}$" }
   ],
   "steps": [
     { "label": "Create output directory", "cmd": "mkdir -p {{outdir}}/rayhunter-monitor-{{timestamp}}", "stream": false, "skip_on_error": false },

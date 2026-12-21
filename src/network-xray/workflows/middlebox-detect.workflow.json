@@ -9,14 +9,14 @@
     { "bin": "tshark", "pkg": "wireshark", "check": "tshark --version", "optional": true }
   ],
   "params": [
-    { "id": "destinations", "label": "Destinations (comma-separated URLs)", "type": "string", "required": true }
+    { "id": "destinations", "label": "Destinations (comma-separated URLs)", "type": "string", "required": true, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*(,[A-Za-z0-9][A-Za-z0-9._:-]*)*$" }
   ],
   "steps": [
     { "label": "Create output directory", "cmd": "mkdir -p {{outdir}}/middlebox-detect-{{timestamp}}", "stream": false, "skip_on_error": false },
-    { "label": "Curl timing trace", "cmd": "for d in $(printf '%s' '{{destinations}}' | tr ',' ' '); do curl -sS -o /dev/null -w \"$d %{http_code} %{time_total} %{num_redirects}\\n\" \"$d\"; done > {{outdir}}/middlebox-detect-{{timestamp}}/curl-trace.txt", "stream": false, "skip_on_error": true },
-    { "label": "Traceroute paths", "cmd": "for d in $(printf '%s' '{{destinations}}' | tr ',' ' '); do traceroute -m 12 -w 2 \"$d\"; done > {{outdir}}/middlebox-detect-{{timestamp}}/traceroute.txt", "stream": false, "skip_on_error": true },
-    { "label": "DNS resolution check", "cmd": "for d in $(printf '%s' '{{destinations}}' | tr ',' ' '); do echo \"$d\"; dig +short \"$d\"; done > {{outdir}}/middlebox-detect-{{timestamp}}/dns-check.txt", "stream": false, "skip_on_error": true },
-    { "label": "TLS cert chains", "cmd": "for d in $(printf '%s' '{{destinations}}' | tr ',' ' '); do echo \"=== $d\"; echo | openssl s_client -connect \"$d\":443 -servername \"$d\" 2>/dev/null | openssl x509 -noout -issuer -subject -dates; done > {{outdir}}/middlebox-detect-{{timestamp}}/tls-chains.txt", "stream": false, "skip_on_error": true }
+    { "label": "Curl timing trace", "cmd": "for d in $(printf '%s' {{destinations}} | tr ',' ' '); do curl -sS -o /dev/null -w \"$d %{http_code} %{time_total} %{num_redirects}\\n\" \"$d\"; done > {{outdir}}/middlebox-detect-{{timestamp}}/curl-trace.txt", "stream": false, "skip_on_error": true },
+    { "label": "Traceroute paths", "cmd": "for d in $(printf '%s' {{destinations}} | tr ',' ' '); do traceroute -m 12 -w 2 \"$d\"; done > {{outdir}}/middlebox-detect-{{timestamp}}/traceroute.txt", "stream": false, "skip_on_error": true },
+    { "label": "DNS resolution check", "cmd": "for d in $(printf '%s' {{destinations}} | tr ',' ' '); do echo \"$d\"; dig +short \"$d\"; done > {{outdir}}/middlebox-detect-{{timestamp}}/dns-check.txt", "stream": false, "skip_on_error": true },
+    { "label": "TLS cert chains", "cmd": "for d in $(printf '%s' {{destinations}} | tr ',' ' '); do echo \"=== $d\"; echo | openssl s_client -connect \"$d\":443 -servername \"$d\" 2>/dev/null | openssl x509 -noout -issuer -subject -dates; done > {{outdir}}/middlebox-detect-{{timestamp}}/tls-chains.txt", "stream": false, "skip_on_error": true }
   ],
   "outputs": [
     { "type": "text", "path": "middlebox-detect-{{timestamp}}/curl-trace.txt" },

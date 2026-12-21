@@ -16,6 +16,8 @@ export const ParamSchema = z.object({
   default: z.union([z.string(), z.number(), z.boolean(), z.array(z.string())]).optional(),
   hint: z.string().optional(),
   enum: z.array(z.string()).optional(),
+  /** Regex a string value must match in full (JS syntax). Strings are also rejected for control chars, a leading "-" and length > 512. */
+  pattern: z.string().optional(),
 });
 export type Param = z.infer<typeof ParamSchema>;
 
