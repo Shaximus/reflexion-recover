@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Hono } from "hono";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { authMiddleware } from "./auth.js";
+import { authMiddleware, isLoopback } from "./auth.js";
+import { checkBrowserOrigin, checkHost, logDenied } from "./guard.js";
 import { healthRoutes } from "./routes/health.js";
 import { fsRoutes } from "./routes/fs.js";
 import { jobsRoutes } from "./routes/jobs.js";
@@ -23,14 +24,70 @@ export interface AppDeps {
   agentOps?: AgentOpsDeps;
 }
 
+const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+/**
+ * First line of defence against web pages driving the console (DNS rebinding, CSRF):
+ * the Host must be one we answer to, and a browser's mutating request must be same-origin.
+ */
+function webGuard(cfg: UiConfig): MiddlewareHandler {
+  return async (c, next) => {
+    const host = c.req.header("host") ?? new URL(c.req.url).host;
+    const h = checkHost(host, cfg);
+    if (!h.ok) {
+      logDenied(h.code, c.req.method, c.req.path);
+      return c.json({ error: { code: h.code, message: h.message } }, h.status);
+    }
+    if (MUTATING.has(c.req.method)) {
+      const o = checkBrowserOrigin({ origin: c.req.header("origin"), "sec-fetch-site": c.req.header("sec-fetch-site"), host }, cfg);
+      if (!o.ok) {
+        logDenied(o.code, c.req.method, c.req.path);
+        return c.json({ error: { code: o.code, message: o.message } }, o.status);
+      }
+    }
+    await next();
+  };
+}
+
+/**
+ * A mutating /api request that carries a body must declare it as JSON. text/plain, form and
+ * type-less bodies are the "simple requests" a foreign page can send without a CORS preflight.
+ * Body presence is read from the wire headers (Content-Length / Transfer-Encoding), so a
+ * body-less POST (the UI's resume button) is unaffected.
+ */
+function jsonBodyGuard(): MiddlewareHandler {
+  return async (c, next) => {
+    if (MUTATING.has(c.req.method)) {
+      const len = c.req.header("content-length");
+      const hasBody = (len !== undefined && len !== "0") || c.req.header("transfer-encoding") !== undefined;
+      const type = (c.req.header("content-type") ?? "").toLowerCase();
+      if (hasBody && !/^application\/json(\s*;|$)/.test(type)) {
+        logDenied("unsupported-media-type", c.req.method, c.req.path);
+        return c.json({ error: { code: "unsupported-media-type", message: "request bodies must be application/json" } }, 415);
+      }
+    }
+    await next();
+  };
+}
+
+/** The SPA shell with the per-boot token handed to it, but only where that is safe. */
+function renderIndex(cfg: UiConfig, html: string): { html: string; token: boolean } {
+  // Safe only on a loopback bind (the Host guard already ran): on a wide bind, whoever can load the
+  // page would receive the token, so operators there paste it into TokenGate instead.
+  if (typeof cfg.token !== "string" || cfg.token === "" || !isLoopback(cfg.host)) return { html, token: false };
+  const meta = `<meta name="reflexion-ui-token" content="${cfg.token}">`;
+  return { html: /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => `${m}${meta}`) : `${meta}${html}`, token: true };
+}
+
 export function createApp(cfg: UiConfig, deps: AppDeps, startedAtMs: number = Date.now()): Hono {
   const app = new Hono();
-  // Non-loopback + token configured → gate only /api/* (except /api/health);
-  // the static SPA shell stays loadable so TokenGate can render and prompt
-  // for the token (see auth.ts). null (loopback or no token) mounts nothing,
-  // keeping that path byte-identical.
+  // Order matters: Host/Origin guard -> token auth -> JSON-body check -> routes.
+  // Auth gates /api/* (except /api/health) on every bind; the static SPA shell stays
+  // loadable so TokenGate can render (see auth.ts).
+  app.use("*", webGuard(cfg));
   const auth = authMiddleware(cfg);
   if (auth !== null) app.use("*", auth);
+  app.use("/api/*", jsonBodyGuard());
   app.route("/", healthRoutes(cfg, deps.jobsService, startedAtMs));
   app.route("/", jobsRoutes(deps.jobsService, deps.broadcaster, cfg));
   app.route("/", secretsRoutes(deps.jobsService, deps.vault));
@@ -49,17 +106,25 @@ export function createApp(cfg: UiConfig, deps: AppDeps, startedAtMs: number = Da
       c.header("Content-Security-Policy", CSP);
       await next();
     });
+    const sendIndex = (c: Context) => {
+      if (!existsSync(clientIndex)) {
+        return c.json({ error: { code: "client-missing", message: `client bundle missing at ${cfg.clientDir}` } }, 500);
+      }
+      const out = renderIndex(cfg, readFileSync(clientIndex, "utf8"));
+      if (out.token) c.header("Cache-Control", "no-store");
+      return c.html(out.html);
+    };
+    // The shell is served through renderIndex, not serveStatic, so the token can ride along.
+    app.get("/", sendIndex);
+    app.get("/index.html", sendIndex);
     app.use("*", serveStatic({ root: cfg.clientDir }));
     app.get("*", (c) => {
       if (c.req.path.startsWith("/api/")) {
         return c.json({ error: { code: "not-found", message: "unknown endpoint" } }, 404);
       }
       // The bundle existed at startup but may have been shredded since (a
-      // wipe of a dir containing the repo): answer with JSON, not a raw throw.
-      if (!existsSync(clientIndex)) {
-        return c.json({ error: { code: "client-missing", message: `client bundle missing at ${cfg.clientDir}` } }, 500);
-      }
-      return c.html(readFileSync(clientIndex, "utf8"));
+      // wipe of a dir containing the repo): sendIndex answers with JSON, not a raw throw.
+      return sendIndex(c);
     });
   } else if (process.env.UI_WARN_NO_CLIENT !== "0") {
     console.warn(`ui: client bundle not found at ${cfg.clientDir} — serving API only (run npm run ui:build)`);

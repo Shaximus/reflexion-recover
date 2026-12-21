@@ -17,7 +17,7 @@ beforeEach(() => {
 });
 
 function compose(allowedRoots: string[]) {
-  const cfg = loadConfig({
+  const cfg = loadConfig({ token: null,
     sessionDir: mkdtempSync(join(tmpdir(), "ui-wipe-sess-")),
     allowedRoots,
   });
@@ -119,7 +119,7 @@ describe("wipe runner (job)", () => {
     const sessionDir = mkdtempSync(join(tmpdir(), "ui-wipe-self-"));
     writeFileSync(join(sessionDir, "a.txt"), "dummy-a");
     writeFileSync(join(sessionDir, "b.txt"), "dummy-b");
-    const cfg = loadConfig({ sessionDir, allowedRoots: [] });
+    const cfg = loadConfig({ token: null, sessionDir, allowedRoots: [] });
     const registry = new JobRegistry(cfg.sessionDir);
     const broadcaster = new SseBroadcaster();
     const vault = new SecretVault();

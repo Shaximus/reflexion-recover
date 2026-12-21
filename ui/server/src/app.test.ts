@@ -11,7 +11,7 @@ import { SecretVault } from "./secrets/vault.js";
 import type { JobContext, JobOutcome } from "./types.js";
 
 function compose() {
-  const cfg = loadConfig({ sessionDir: mkdtempSync(join(tmpdir(), "ui-test-")) });
+  const cfg = loadConfig({ token: null, sessionDir: mkdtempSync(join(tmpdir(), "ui-test-")) });
   const registry = new JobRegistry(cfg.sessionDir);
   const broadcaster = new SseBroadcaster();
   const vault = new SecretVault();

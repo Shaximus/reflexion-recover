@@ -193,7 +193,7 @@ describe("command-level progress seams (spy tests)", () => {
 
 describe("SSE-level progress seam (passphrase-crack adapter)", () => {
   it("emits progress events with counters via broadcaster replay during a job", async () => {
-    const cfg = loadConfig({ sessionDir: mkdtempSync(join(tmpdir(), "ui-seams-app-")) });
+    const cfg = loadConfig({ token: null, sessionDir: mkdtempSync(join(tmpdir(), "ui-seams-app-")) });
     const registry = new JobRegistry(cfg.sessionDir);
     const broadcaster = new SseBroadcaster();
     const vault = new SecretVault();

@@ -25,7 +25,7 @@ const GOLDEN_PRIVATE_B58 =
 const GOLDEN_ADDRESS_B58 = "FAe4sisG95oZ42w7buUn5qEE4TAnfTTFPiguZUHmhiF";
 
 function compose() {
-  const cfg = loadConfig({ sessionDir: mkdtempSync(join(tmpdir(), "ui-solana-")) });
+  const cfg = loadConfig({ token: null, sessionDir: mkdtempSync(join(tmpdir(), "ui-solana-")) });
   const registry = new JobRegistry(cfg.sessionDir);
   const broadcaster = new SseBroadcaster();
   const vault = new SecretVault();

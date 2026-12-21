@@ -18,7 +18,7 @@ beforeEach(() => {
 });
 
 function compose() {
-  const cfg = loadConfig({
+  const cfg = loadConfig({ token: null,
     sessionDir: mkdtempSync(join(tmpdir(), "ui-fs-sess-")),
     allowedRoots: [root],
   });

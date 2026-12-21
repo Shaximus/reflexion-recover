@@ -21,12 +21,13 @@ const shellExec: Executor = {
   }),
 };
 
-export async function buildAgentOpsDeps(allowLocal: boolean, uiToken?: string | null): Promise<AgentOpsDeps> {
+export async function buildAgentOpsDeps(token: string, bridgeToken?: string): Promise<AgentOpsDeps> {
+  if (token === "") throw new Error("agent-ops needs a non-empty token; there is no unauthenticated mode");
   mkdirSync(join(homedir(), ".reflexion-recover"), { recursive: true });
   const store = openStore(join(homedir(), ".reflexion-recover", "agent-ops.db"));
   seedRoster(store);
   const bus = createFeedBus({ store, client: await tryDragonfly() });
-  return { store, bus, executor: shellExec, token: process.env.AGENT_OPS_TOKEN ?? uiToken ?? "dev-token", allowLocal };
+  return { store, bus, executor: shellExec, token, ...(bridgeToken !== undefined ? { bridgeToken } : {}) };
 }
 
 interface AnyRedisClient {

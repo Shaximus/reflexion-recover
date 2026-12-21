@@ -11,7 +11,7 @@ let cfg: ReturnType<typeof loadConfig>;
 let app: Hono;
 
 beforeEach(() => {
-  cfg = loadConfig({ sessionDir: mkdtempSync(join(tmpdir(), "ui-intake-sess-")) });
+  cfg = loadConfig({ token: null, sessionDir: mkdtempSync(join(tmpdir(), "ui-intake-sess-")) });
   app = new Hono();
   app.route("/", intakeRoutes(cfg));
 });

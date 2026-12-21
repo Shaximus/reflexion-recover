@@ -20,7 +20,7 @@ function echoRunner(secret?: { name: string; value: string }) {
 }
 
 function compose(secret?: { name: string; value: string }) {
-  const cfg = loadConfig({ sessionDir: mkdtempSync(join(tmpdir(), "ui-sec-")) });
+  const cfg = loadConfig({ token: null, sessionDir: mkdtempSync(join(tmpdir(), "ui-sec-")) });
   const registry = new JobRegistry(cfg.sessionDir);
   const broadcaster = new SseBroadcaster();
   const vault = new SecretVault();

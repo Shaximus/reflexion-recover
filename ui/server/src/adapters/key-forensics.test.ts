@@ -46,7 +46,7 @@ function pow(base: bigint, exp: bigint, mod: bigint): bigint {
 }
 
 function compose() {
-  const cfg = loadConfig({ sessionDir: mkdtempSync(join(tmpdir(), "ui-kf-")) });
+  const cfg = loadConfig({ token: null, sessionDir: mkdtempSync(join(tmpdir(), "ui-kf-")) });
   const registry = new JobRegistry(cfg.sessionDir);
   const broadcaster = new SseBroadcaster();
   const vault = new SecretVault();

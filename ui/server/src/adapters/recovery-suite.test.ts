@@ -56,7 +56,7 @@ const OTHER_BRAIN_BTC = deriveBrainWalletAddresses(
 ).find((d) => d.format === "legacy-uncompressed")?.address;
 
 function compose() {
-  const cfg = loadConfig({ sessionDir: mkdtempSync(join(tmpdir(), "ui-recovery-")) });
+  const cfg = loadConfig({ token: null, sessionDir: mkdtempSync(join(tmpdir(), "ui-recovery-")) });
   const registry = new JobRegistry(cfg.sessionDir);
   const broadcaster = new SseBroadcaster();
   const vault = new SecretVault();
