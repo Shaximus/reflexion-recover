@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
+import { storedToken } from "../api/client";
+import { wsProtocols } from "../api/token";
 
 export function TerminalPanel() {
   const ref = useRef<HTMLDivElement>(null);
@@ -15,7 +17,8 @@ export function TerminalPanel() {
     let ws: WebSocket | null = null;
     let closed = false;
     const connect = () => {
-      ws = new WebSocket(url);
+      // The token goes in the handshake (Sec-WebSocket-Protocol), never the URL.
+      ws = new WebSocket(url, wsProtocols(storedToken()));
       ws.onopen = () => term.write("[connected]\r\n");
       ws.onmessage = (e) => {
         try {

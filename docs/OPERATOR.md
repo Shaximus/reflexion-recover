@@ -208,12 +208,11 @@ and key-forensics; every other job runs to completion. Progress events carry
   the session dir). The pages flag this with a ⚠ warning — files on disk are
   yours to wipe (§6) like any other session data.
 
-### Token gating when exposed beyond loopback
+### Token authentication (always on)
 
-Bound to loopback (the default), the UI requires no auth. To expose it on a
-LAN or Tailscale, set `UI_HOST` to a non-loopback address **and** set
-`UI_TOKEN`; the API then requires `Authorization: Bearer <token>` or
-`?token=<secret>`, and the app prompts for the token on first 401. The static
-shell stays ungated so the prompt has something to render. Without a token, a
-non-loopback bind is served unauthenticated (with a startup warning) — treat
-that as acceptable only for trusted networks.
+Every `/api/*` route except `/api/health`, and the terminal websocket, require the per-boot token,
+loopback included. On loopback the page receives it automatically; scripts read
+`~/.reflexion-recover/ui-token` and send `Authorization: Bearer <token>`. When you expose the UI on a LAN or
+Tailscale (`UI_HOST` non-loopback), also set `UI_ALLOWED_HOSTS`; the page is **not** handed the token there, so
+the app prompts for it on first 401 (paste it, or set a fixed `UI_TOKEN`). The static shell stays ungated so
+the prompt has something to render. See the README "Authentication" section for the full list of guards.

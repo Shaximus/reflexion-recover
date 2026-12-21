@@ -22,6 +22,8 @@ export interface JobDTO {
   progress?: JobProgressDTO; result?: JobResultDTO; error?: string; secretAvailable: boolean;
 }
 
+import { TOKEN_META_NAME, tokenFromDocument, withTokenQuery } from "./token";
+
 // --- M4 T2: token auth client ---
 // Session-scoped token store. sessionStorage (not localStorage): the token is
 // NOT a recovered secret — it is cleared when the browser tab closes.
@@ -56,6 +58,23 @@ export function initTokenFromUrl(): void {
   params.delete("token");
   const qs = params.toString();
   window.history.replaceState(null, "", window.location.pathname + (qs !== "" ? `?${qs}` : "") + window.location.hash);
+}
+
+/**
+ * Boot-time capture of the token the server injects into the page as a <meta> tag (loopback binds
+ * only; wide binds paste it into TokenGate). The tag is removed once read.
+ */
+export function initTokenFromMeta(): void {
+  if (typeof document === "undefined") return;
+  const token = tokenFromDocument(document);
+  if (token === null) return;
+  setToken(token);
+  document.querySelector(`meta[name="${TOKEN_META_NAME}"]`)?.remove();
+}
+
+/** An EventSource URL carrying the stored token (EventSource cannot set request headers). */
+export function withToken(url: string): string {
+  return withTokenQuery(url, storedToken());
 }
 
 /** Authorization header for fetch calls when a token is stored. */

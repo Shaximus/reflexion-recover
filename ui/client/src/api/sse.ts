@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { JobDTO, JobProgressDTO, JobResultDTO } from "./client";
-import { authHeaders, storedToken } from "./client";
+import { authHeaders, withToken } from "./client";
 
 export interface JobLive {
   progress?: JobProgressDTO;
@@ -14,13 +14,8 @@ export function useJobEvents(jobId: string | null, onDone?: (job: JobDTO) => voi
   const esRef = useRef<EventSource | null>(null);
   useEffect(() => {
     if (jobId === null) return;
-    // EventSource cannot set request headers, so a stored token rides the
-    // ?token= query form the server middleware also accepts (ungated when
-    // the server is loopback or tokenless — the extra param is then ignored).
-    const url = new URL(`/api/jobs/${jobId}/events`, window.location.origin);
-    const token = storedToken();
-    if (token !== null) url.searchParams.set("token", token);
-    const es = new EventSource(url.toString());
+    // EventSource cannot set request headers, so the token rides the ?token= query form.
+    const es = new EventSource(withToken(`/api/jobs/${jobId}/events`));
     esRef.current = es;
     setLive((s) => ({ ...s, connected: true }));
     es.addEventListener("progress", (e) => setLive((s) => ({ ...s, progress: JSON.parse((e as MessageEvent).data) })));
